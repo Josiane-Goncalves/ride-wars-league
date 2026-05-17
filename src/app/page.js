@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 
-export default function AuthPage() {
+function AuthPageContent() {
   const [modo, setModo] = useState('entrar')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -238,5 +238,13 @@ export default function AuthPage() {
         INSERT COIN TO CONTINUE
       </p>
     </div>
+  )
+}
+
+export default function AuthPage() {
+  return (
+    <Suspense>
+      <AuthPageContent />
+    </Suspense>
   )
 }
