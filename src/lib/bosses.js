@@ -37,6 +37,13 @@ export function getSegundosAteFimDaSemana(date = new Date()) {
   return Math.max(0, Math.floor((fim - date) / 1000))
 }
 
+// Retorna segundos até meia-noite de hoje
+export function getSegundosAteMeioNoite(date = new Date()) {
+  const fim = new Date(date)
+  fim.setHours(23, 59, 59, 999)
+  return Math.max(0, Math.floor((fim - date) / 1000))
+}
+
 // Formata countdown: "3D 14H 22M"
 export function formatarCountdown(segundos) {
   const d = Math.floor(segundos / 86400)

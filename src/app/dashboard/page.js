@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { calcularNivel } from '@/lib/xp'
-import { getBossAtual, getSegundosAteFimDaSemana, formatarCountdown, getWeekKey } from '@/lib/bosses'
+import { getBossAtual, getSegundosAteFimDaSemana, getSegundosAteMeioNoite, formatarCountdown, getWeekKey } from '@/lib/bosses'
 import { getMissoesDodia } from '@/lib/missions'
 import Avatar, { AvatarPicker } from '@/components/Avatar'
 
@@ -22,6 +22,7 @@ export default function Dashboard() {
   const [missoesCompletas, setMissoesCompletas] = useState(new Set())
   const [maxKmHoje, setMaxKmHoje]           = useState(0)
   const [pedaisSemana, setPedaisSemana]     = useState(0)
+  const [streakCountdown, setStreakCountdown] = useState('')
 
   // Estado do formulário de primeiro acesso
   const [configurandoPerfil, setConfigurandoPerfil] = useState(false)
@@ -38,7 +39,10 @@ export default function Dashboard() {
   useEffect(() => { carregar() }, [])
 
   useEffect(() => {
-    function tick() { setCountdown(formatarCountdown(getSegundosAteFimDaSemana())) }
+    function tick() {
+      setCountdown(formatarCountdown(getSegundosAteFimDaSemana()))
+      setStreakCountdown(formatarCountdown(getSegundosAteMeioNoite()))
+    }
     tick()
     const id = setInterval(tick, 60000)
     return () => clearInterval(id)
@@ -265,8 +269,10 @@ export default function Dashboard() {
   const boss        = getBossAtual()
   const hpPercent   = Math.min(Math.round((Number(kmSemana) / boss.hp) * 100), 100)
   const hoje        = new Date().toISOString().split('T')[0]
+  const ontem       = new Date(Date.now() - 86400000).toISOString().split('T')[0]
   const pedalouHoje = perfil.last_ride_date === hoje
   const META_SEMANAL = 50
+  const streakEmRisco = perfil.streak_days >= 2 && !pedalouHoje && perfil.last_ride_date === ontem
 
   const missoesHoje    = getMissoesDodia(hoje)
   const dadosMissaoUI  = {
@@ -321,6 +327,28 @@ export default function Dashboard() {
           SAIR
         </button>
       </div>
+
+      {/* ── Banner: streak em risco ───────────────────────────────────── */}
+      {streakEmRisco && (
+        <div className="streak-alert p-3 mb-4 flex items-center justify-between gap-3">
+          <div>
+            <p style={{ color: '#e74c3c', fontSize: '8px', fontFamily: 'inherit', marginBottom: '4px' }}>
+              ⚠ STREAK EM RISCO!
+            </p>
+            <p style={{ color: '#fff', fontSize: '10px', fontFamily: 'inherit' }}>
+              🔥 {perfil.streak_days} DIAS VÃO QUEBRAR
+            </p>
+            <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginTop: '3px' }}>
+              {streakCountdown} restantes
+            </p>
+          </div>
+          <Link href="/register-ride"
+            className="pixel-btn pixel-btn-red"
+            style={{ fontSize: '7px', padding: '10px 12px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            PEDALAR AGORA
+          </Link>
+        </div>
+      )}
 
       {/* ── Grid de 2 colunas no desktop ──────────────────────────────── */}
       <div className="md:grid md:grid-cols-2 md:gap-4">
@@ -414,10 +442,10 @@ export default function Dashboard() {
             {[
               { icon: '📅', valor: kmSemana,            label: 'KM/SEM', cor: '#00ff41' },
               { icon: '🗓',  valor: kmMes,               label: 'KM/MÊS', cor: '#00ff41' },
-              { icon: '🔥',  valor: perfil.streak_days,  label: 'STREAK', cor: '#f0c030' },
+              { icon: streakEmRisco ? '⚠' : '🔥', valor: perfil.streak_days, label: 'STREAK', cor: streakEmRisco ? '#e74c3c' : '#f0c030', risco: streakEmRisco },
               { icon: '⭐',  valor: nivel.nivel,          label: 'NÍVEL',  cor: '#f0c030' },
-            ].map(({ icon, valor, label, cor }) => (
-              <div key={label} className="stat-cell">
+            ].map(({ icon, valor, label, cor, risco }) => (
+              <div key={label} className="stat-cell" style={risco ? { borderColor: '#e74c3c' } : {}}>
                 <div style={{ fontSize: '14px', lineHeight: 1, marginBottom: '4px' }}>{icon}</div>
                 <div style={{ color: cor, fontSize: '9px', fontFamily: 'inherit', marginBottom: '2px' }}>{valor}</div>
                 <div style={{ color: '#444', fontSize: '5px', fontFamily: 'inherit' }}>{label}</div>
