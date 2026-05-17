@@ -59,7 +59,13 @@ function AuthPageContent() {
     localStorage.setItem('rwl_pending_nickname', apelido.trim())
     localStorage.setItem('rwl_pending_avatar', avatarGenero)
 
-    const { error } = await supabase.auth.signUp({ email, password: senha })
+    const { error } = await supabase.auth.signUp({
+      email,
+      password: senha,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+      },
+    })
 
     if (error) {
       setErro('Erro ao cadastrar. Tente outro email.')
