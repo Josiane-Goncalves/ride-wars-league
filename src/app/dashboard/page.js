@@ -11,6 +11,7 @@ import { calcularBadges } from '@/lib/badges'
 import ToastContainer, { useToasts } from '@/components/Toast'
 import { getMensagemById } from '@/lib/taunts'
 import Avatar, { AvatarPicker } from '@/components/Avatar'
+import Onboarding from '@/components/Onboarding'
 
 export default function Dashboard() {
   const [perfil, setPerfil]               = useState(null)
@@ -29,6 +30,8 @@ export default function Dashboard() {
   const [tauntsNaoLidos, setTauntsNaoLidos]   = useState(0)
   const [tauntsRecebidos, setTauntsRecebidos] = useState([])
   const { toasts, addToast }                  = useToasts()
+
+  const [mostrarOnboarding, setMostrarOnboarding] = useState(false)
 
   // Estado do formulário de primeiro acesso
   const [configurandoPerfil, setConfigurandoPerfil] = useState(false)
@@ -182,6 +185,10 @@ export default function Dashboard() {
       toastFila.forEach(({ m: msg, t: tipo }, i) => {
         setTimeout(() => addToast(msg, tipo), i * 600)
       })
+    }
+
+    if (typeof window !== 'undefined' && !localStorage.getItem('rwl_onboarding_done')) {
+      setMostrarOnboarding(true)
     }
 
     setPerfil(perfilData)
@@ -682,6 +689,13 @@ export default function Dashboard() {
     </div>{/* fim max-w-2xl */}
 
       <ToastContainer toasts={toasts} />
+
+      {mostrarOnboarding && (
+        <Onboarding onClose={() => {
+          localStorage.setItem('rwl_onboarding_done', '1')
+          setMostrarOnboarding(false)
+        }} />
+      )}
 
       {/* ── Nav inferior ───────────────────────────────────────────────── */}
       <nav className="fixed bottom-0 left-0 right-0 flex" style={{ background: '#16213e', borderTop: '3px solid #00ff41' }}>

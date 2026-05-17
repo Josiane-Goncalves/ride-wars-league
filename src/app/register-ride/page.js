@@ -132,7 +132,7 @@ export default function RegisterRide() {
 
     const { data: participacoes } = await supabase
       .from('challenge_participants')
-      .select('id, total_value, challenges(start_date, end_date)')
+      .select('id, total_value, challenges(start_date, end_date, type)')
       .eq('user_id', user.id)
 
     const ativas = (participacoes || []).filter(p => {
@@ -142,11 +142,15 @@ export default function RegisterRide() {
 
     if (ativas.length > 0) {
       await Promise.all(
-        ativas.map(p =>
-          supabase.from('challenge_participants')
-            .update({ total_value: Number(p.total_value || 0) + kmNum })
+        ativas.map(p => {
+          const tipo = p.challenges?.type
+          const valor = tipo === 'elevation'
+            ? (elevacao ? Number(elevacao) : 0)
+            : kmNum
+          return supabase.from('challenge_participants')
+            .update({ total_value: Number(p.total_value || 0) + valor })
             .eq('id', p.id)
-        )
+        })
       )
     }
 

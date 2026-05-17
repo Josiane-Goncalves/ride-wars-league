@@ -78,10 +78,10 @@ function AuthPageContent() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4">
+    <div className="min-h-screen flex flex-col items-center justify-start pt-8 pb-10 p-4">
 
       {/* Logo */}
-      <div className="text-center mb-8">
+      <div className="text-center mb-6">
         <h1 className="text-xl mb-1" style={{ color: '#00ff41', textShadow: '3px 3px 0 #005500' }}>
           RIDE WARS
         </h1>
@@ -89,6 +89,24 @@ function AuthPageContent() {
           LEAGUE
         </h2>
         <p className="mt-3 text-xs" style={{ color: '#9b59b6' }}>⚔ ZAPHYX LABS ⚔</p>
+        <p className="mt-2" style={{ color: '#444', fontSize: '7px', fontFamily: 'inherit', letterSpacing: '1px' }}>
+          RPG 8-BIT PARA CICLISTAS MTB
+        </p>
+      </div>
+
+      {/* Feature highlights */}
+      <div className="grid grid-cols-3 gap-2 mb-6 w-full max-w-sm">
+        {[
+          { emoji: '⚔', titulo: 'BOSSES', desc: 'DERROTE BOSSES SEMANAIS PEDALANDO' },
+          { emoji: '🏆', titulo: 'XP & NÍVEL', desc: 'SUBA DE NÍVEL A CADA KM' },
+          { emoji: '👥', titulo: 'GRUPOS', desc: 'DESAFIE AMIGOS EM TEMPO REAL' },
+        ].map(({ emoji, titulo, desc }) => (
+          <div key={titulo} className="pixel-box p-2 text-center">
+            <div style={{ fontSize: '22px', marginBottom: '5px', lineHeight: 1 }}>{emoji}</div>
+            <div style={{ color: '#00ff41', fontSize: '5px', fontFamily: 'inherit', marginBottom: '4px', lineHeight: 1.5 }}>{titulo}</div>
+            <div style={{ color: '#333', fontSize: '4px', fontFamily: 'inherit', lineHeight: 1.6 }}>{desc}</div>
+          </div>
+        ))}
       </div>
 
       {/* Card */}

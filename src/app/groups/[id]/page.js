@@ -20,6 +20,7 @@ export default function GroupDetail() {
   const [criandoDesafio, setCriandoDesafio] = useState(false)
   const [tituloDesafio, setTituloDesafio]   = useState('')
   const [metaKm, setMetaKm]               = useState('')
+  const [tipoDesafio, setTipoDesafio]      = useState('volume')
   const [dataInicio, setDataInicio]        = useState(() => new Date().toISOString().split('T')[0])
   const [dataFim, setDataFim]              = useState('')
   const [salvandoDesafio, setSalvandoDesafio] = useState(false)
@@ -98,7 +99,7 @@ export default function GroupDetail() {
     const { data: novoDesafio, error } = await supabase.from('challenges').insert({
       group_id:     id,
       title:        tituloDesafio.trim(),
-      type:         'volume',
+      type:         tipoDesafio,
       start_date:   dataInicio,
       end_date:     dataFim,
       target_value: Number(metaKm),
@@ -288,9 +289,29 @@ export default function GroupDetail() {
           </div>
 
           <div>
-            <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>META (KM)</label>
+            <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>TIPO</label>
+            <div className="flex gap-2">
+              {[
+                { valor: 'volume',    label: '🚴 KM'        },
+                { valor: 'elevation', label: '⛰ ELEVAÇÃO'  },
+              ].map(({ valor, label }) => (
+                <button key={valor} type="button" onClick={() => setTipoDesafio(valor)}
+                  style={{ flex: 1, padding: '7px 4px', fontFamily: 'inherit', fontSize: '7px', cursor: 'pointer',
+                    background: tipoDesafio === valor ? '#9b59b6' : '#16213e', color: '#fff',
+                    border: `3px solid ${tipoDesafio === valor ? '#9b59b6' : '#333'}` }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>
+              META ({tipoDesafio === 'elevation' ? 'METROS' : 'KM'})
+            </label>
             <input type="number" value={metaKm} onChange={e => setMetaKm(e.target.value)}
-              required min="1" max="9999" step="0.1" className="pixel-input" placeholder="100" />
+              required min="1" max="999999" step="1" className="pixel-input"
+              placeholder={tipoDesafio === 'elevation' ? '1000' : '100'} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -324,12 +345,20 @@ export default function GroupDetail() {
             <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ DESAFIOS ATIVOS</span>
           </div>
           {desafiosAtivos.map(d => {
+            const isElev = d.type === 'elevation'
+            const unidade = isElev ? 'm' : 'km'
             const total = (d.challenge_participants || []).reduce((a, p) => a + Number(p.total_value || 0), 0)
             const progresso = Math.min((total / Number(d.target_value)) * 100, 100)
             return (
               <div key={d.id} className="mission-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
                 <div className="flex justify-between w-full">
-                  <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>{d.title.toUpperCase()}</span>
+                  <div className="flex items-center gap-2">
+                    <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>{d.title.toUpperCase()}</span>
+                    {isElev && (
+                      <span style={{ color: '#9b59b6', fontSize: '5px', fontFamily: 'inherit',
+                        border: '1px solid #9b59b6', padding: '1px 3px' }}>⛰ ELEV</span>
+                    )}
+                  </div>
                   <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
                     ATÉ {d.end_date}
                   </span>
@@ -339,7 +368,7 @@ export default function GroupDetail() {
                     <div className="mini-bar-fill-green" style={{ width: `${progresso}%` }} />
                   </div>
                   <span style={{ color: '#00ff41', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
-                    {total.toFixed(1)}/{d.target_value}km
+                    {isElev ? total.toFixed(0) : total.toFixed(1)}/{d.target_value}{unidade}
                   </span>
                 </div>
                 {/* Top 3 do desafio */}
@@ -353,7 +382,7 @@ export default function GroupDetail() {
                         color: p.user_id === perfil.id ? '#00ff41' : '#aaa',
                         fontSize: '6px', fontFamily: 'inherit'
                       }}>
-                        {p.profiles?.nickname || '...'} — {Number(p.total_value).toFixed(1)}km
+                        {p.profiles?.nickname || '...'} — {isElev ? Number(p.total_value).toFixed(0) : Number(p.total_value).toFixed(1)}{unidade}
                       </span>
                     </div>
                   ))}
@@ -370,6 +399,7 @@ export default function GroupDetail() {
             <span style={{ color: '#555', fontSize: '7px', fontFamily: 'inherit' }}>▸ ENCERRADOS</span>
           </div>
           {desafiosEncerrados.slice(0, 3).map(d => {
+            const isElev = d.type === 'elevation'
             const total = (d.challenge_participants || []).reduce((a, p) => a + Number(p.total_value || 0), 0)
             return (
               <div key={d.id} className="mission-row">
@@ -377,7 +407,7 @@ export default function GroupDetail() {
                   {d.title.toUpperCase()}
                 </span>
                 <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
-                  {total.toFixed(1)}km
+                  {isElev ? total.toFixed(0) : total.toFixed(1)}{isElev ? 'm' : 'km'}
                 </span>
               </div>
             )
