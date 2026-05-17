@@ -54,6 +54,22 @@ export default function Dashboard() {
     return () => clearInterval(id)
   }, [])
 
+  // Marca taunts como lidos 3s após carregar (usuário já viu a notificação)
+  useEffect(() => {
+    if (tauntsNaoLidos === 0) return
+    const id = setTimeout(async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) return
+      const ids = tauntsRecebidos.filter(t => !t.seen).map(t => t.id)
+      if (ids.length > 0) {
+        await supabase.from('taunts').update({ seen: true }).in('id', ids)
+        setTauntsNaoLidos(0)
+        setTauntsRecebidos(t => t.map(x => ({ ...x, seen: true })))
+      }
+    }, 3000)
+    return () => clearTimeout(id)
+  }, [tauntsNaoLidos])
+
   async function carregar() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/'); return }

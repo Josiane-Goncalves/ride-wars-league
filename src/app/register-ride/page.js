@@ -219,6 +219,17 @@ export default function RegisterRide() {
             </div>
           )}
 
+          <button
+            onClick={() => {
+              const texto = `🚴 Acabei de pedalar ${kmSalvo}km e ganhei ${xpGanho} XP no Ride Wars League! ⚔\nVem competir comigo: ride-wars-league.vercel.app`
+              window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank')
+            }}
+            style={{ display: 'block', width: '100%', background: '#25d366', border: 'none',
+              color: '#fff', padding: '12px', fontFamily: 'inherit', fontSize: '8px',
+              cursor: 'pointer', marginTop: '12px', boxShadow: '3px 3px 0 #1a9e4a' }}>
+            📱 COMPARTILHAR NO WHATSAPP
+          </button>
+
           <button onClick={() => router.push('/dashboard')} className="pixel-btn mt-2 py-4 text-xs w-full">
             ▶ CONTINUAR
           </button>

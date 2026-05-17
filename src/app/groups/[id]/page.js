@@ -27,8 +27,10 @@ export default function GroupDetail() {
   const [copiado, setCopiado]           = useState(false)
   const [erro, setErro]                 = useState('')
   const [sucesso, setSucesso]           = useState('')
-  const [provocandoMembro, setProvocandoMembro] = useState(null) // {id, nickname}
+  const [provocandoMembro, setProvocandoMembro] = useState(null)
   const [enviandoTaunt, setEnviandoTaunt]       = useState(false)
+  const [confirmandoSaida, setConfirmandoSaida] = useState(false)
+  const [saindo, setSaindo]                     = useState(false)
 
   const supabase = createClient()
   const router   = useRouter()
@@ -124,6 +126,14 @@ export default function GroupDetail() {
     setCriandoDesafio(false)
     setSalvandoDesafio(false)
     await carregar()
+  }
+
+  async function sairDoGrupo() {
+    setSaindo(true)
+    const { data: { user } } = await supabase.auth.getUser()
+    await supabase.from('group_members').delete()
+      .eq('group_id', id).eq('user_id', user.id)
+    router.push('/groups')
   }
 
   async function enviarProvocacao(messageKey) {
@@ -383,6 +393,29 @@ export default function GroupDetail() {
           </p>
         </div>
       )}
+
+      {/* Sair do grupo */}
+      <div style={{ marginTop: '8px', paddingTop: '12px', borderTop: '1px solid #1a2a40' }}>
+        {!confirmandoSaida ? (
+          <button onClick={() => setConfirmandoSaida(true)}
+            style={{ background: 'transparent', border: '1px solid #333', color: '#555',
+              fontSize: '6px', fontFamily: 'inherit', padding: '8px 12px', cursor: 'pointer', width: '100%' }}>
+            SAIR DO GRUPO
+          </button>
+        ) : (
+          <div className="flex gap-3">
+            <button onClick={() => setConfirmandoSaida(false)}
+              style={{ flex: 1, background: 'transparent', border: '2px solid #555', color: '#555',
+                fontSize: '7px', fontFamily: 'inherit', padding: '10px', cursor: 'pointer' }}>
+              CANCELAR
+            </button>
+            <button onClick={sairDoGrupo} disabled={saindo}
+              className="pixel-btn pixel-btn-red flex-1 text-xs py-2">
+              {saindo ? '...' : 'CONFIRMAR SAÍDA'}
+            </button>
+          </div>
+        )}
+      </div>
 
     </div>{/* fim max-w-sm */}
 
