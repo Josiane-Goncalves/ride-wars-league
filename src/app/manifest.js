@@ -8,5 +8,9 @@ export default function manifest() {
     background_color: '#1a1a2e',
     theme_color: '#00ff41',
     orientation: 'portrait',
+    icons: [
+      { src: '/icon.png',       sizes: '192x192', type: 'image/png' },
+      { src: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
   }
 }

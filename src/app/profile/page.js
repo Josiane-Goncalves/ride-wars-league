@@ -26,6 +26,8 @@ export default function Profile() {
   const [salvando, setSalvando]         = useState(false)
   const [erro, setErro]                 = useState('')
   const [sucesso, setSucesso]           = useState(false)
+  const [confirmandoDelete, setConfirmandoDelete] = useState(false)
+  const [deletandoConta, setDeletandoConta]       = useState(false)
 
   const supabase = createClient()
   const router   = useRouter()
@@ -74,6 +76,34 @@ export default function Profile() {
     }
     setKmPorSemana(semanas)
     setCarregando(false)
+  }
+
+  function compartilharPerfil() {
+    const nivel = calcularNivel(perfil.xp)
+    const url = `${window.location.origin}/profile/${perfil.id}`
+    const texto = `🚴 Confere meu perfil no Ride Wars League!\nLVL ${nivel.nivel} — ${nivel.titulo} · ${kmTotal.toFixed(0)} km\n${url}`
+    window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank')
+  }
+
+  async function deletarConta() {
+    if (!confirmandoDelete) { setConfirmandoDelete(true); return }
+    setDeletandoConta(true)
+    const { data: { user } } = await supabase.auth.getUser()
+    const uid = user.id
+    await Promise.all([
+      supabase.from('challenge_participants').delete().eq('user_id', uid),
+      supabase.from('boss_defeats').delete().eq('user_id', uid),
+      supabase.from('mission_completions').delete().eq('user_id', uid),
+      supabase.from('taunts').delete().eq('from_user_id', uid),
+      supabase.from('taunts').delete().eq('to_user_id', uid),
+    ])
+    await Promise.all([
+      supabase.from('group_members').delete().eq('user_id', uid),
+      supabase.from('rides').delete().eq('user_id', uid),
+    ])
+    await supabase.from('profiles').delete().eq('id', uid)
+    await supabase.auth.signOut()
+    router.push('/')
   }
 
   async function salvarPerfil(e) {
@@ -324,6 +354,47 @@ export default function Profile() {
             </button>
           </div>
         </form>
+      )}
+
+      {/* Compartilhar perfil */}
+      {!editando && (
+        <button onClick={compartilharPerfil}
+          style={{ display: 'block', width: '100%', background: '#25d366', border: 'none',
+            color: '#fff', padding: '12px', fontFamily: 'inherit', fontSize: '8px',
+            cursor: 'pointer', marginTop: '8px', boxShadow: '3px 3px 0 #1a9e4a' }}>
+          📱 COMPARTILHAR MEU PERFIL
+        </button>
+      )}
+
+      {/* Deletar conta */}
+      {!editando && (
+        <div style={{ marginTop: '24px', paddingTop: '16px', borderTop: '1px solid #1a1a1a' }}>
+          {!confirmandoDelete ? (
+            <button onClick={() => setConfirmandoDelete(true)}
+              style={{ background: 'transparent', border: '1px solid #1a1a1a', color: '#333',
+                fontSize: '6px', fontFamily: 'inherit', padding: '8px 12px',
+                cursor: 'pointer', width: '100%' }}>
+              DELETAR CONTA
+            </button>
+          ) : (
+            <div>
+              <p style={{ color: '#e74c3c', fontSize: '6px', fontFamily: 'inherit', marginBottom: '10px', lineHeight: '2' }}>
+                TODOS OS SEUS DADOS SERÃO REMOVIDOS PERMANENTEMENTE.
+              </p>
+              <div className="flex gap-3">
+                <button onClick={() => setConfirmandoDelete(false)}
+                  style={{ flex: 1, background: 'transparent', border: '2px solid #555',
+                    color: '#555', fontSize: '7px', fontFamily: 'inherit', padding: '10px', cursor: 'pointer' }}>
+                  CANCELAR
+                </button>
+                <button onClick={deletarConta} disabled={deletandoConta}
+                  className="pixel-btn pixel-btn-red flex-1 text-xs py-2">
+                  {deletandoConta ? 'DELETANDO...' : 'CONFIRMAR'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
     </div>{/* fim max-w-sm */}
