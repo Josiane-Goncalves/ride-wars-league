@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { calcularNivel } from '@/lib/xp'
+import { calcularBadges } from '@/lib/badges'
 import Avatar, { AvatarPicker, getAvatarById } from '@/components/Avatar'
 
 export default function Profile() {
   const [perfil, setPerfil]     = useState(null)
-  const [kmTotal, setKmTotal]   = useState(0)
+  const [kmTotal, setKmTotal]       = useState(0)
   const [totalRides, setTotalRides] = useState(0)
+  const [bossDefeats, setBossDefeats] = useState(0)
   const [carregando, setCarregando] = useState(true)
 
   // Campos editáveis
@@ -32,9 +34,10 @@ export default function Profile() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/'); return }
 
-    const [{ data: p }, { data: rides }] = await Promise.all([
+    const [{ data: p }, { data: rides }, { data: defeats }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', user.id).single(),
       supabase.from('rides').select('km').eq('user_id', user.id),
+      supabase.from('boss_defeats').select('id').eq('user_id', user.id),
     ])
 
     if (!p) { router.push('/dashboard'); return }
@@ -48,6 +51,7 @@ export default function Profile() {
     const km = (rides || []).reduce((a, r) => a + Number(r.km), 0)
     setKmTotal(km)
     setTotalRides((rides || []).length)
+    setBossDefeats((defeats || []).length)
     setCarregando(false)
   }
 
@@ -92,15 +96,8 @@ export default function Profile() {
     )
   }
 
-  const nivel = calcularNivel(perfil.xp)
-
-  const BADGES = [
-    { id: 'pedal',   icon: '🚴', label: '1º PEDAL',  desbloqueada: kmTotal > 0 },
-    { id: 'cent',    icon: '💯', label: '100 KM',     desbloqueada: kmTotal >= 100 },
-    { id: 'streak7', icon: '🔥', label: 'STREAK 7',  desbloqueada: perfil.streak_days >= 7 },
-    { id: 'amador',  icon: '⭐', label: 'AMADOR',     desbloqueada: nivel.nivel >= 2 },
-    { id: 'vet',     icon: '🏆', label: 'VETERANO',   desbloqueada: nivel.nivel >= 3 },
-  ]
+  const nivel  = calcularNivel(perfil.xp)
+  const BADGES = calcularBadges({ kmTotal, streakDias: perfil.streak_days, nivel: nivel.nivel })
 
   return (
     <div className="min-h-screen pb-20 p-3">
@@ -137,12 +134,24 @@ export default function Profile() {
         </div>
       </div>
 
-      {/* Stats */}
+      {/* Stats — 3 linhas de 2 */}
+      <div className="grid grid-cols-3 gap-2 mb-1">
+        {[
+          { label: 'KM TOTAL',  valor: kmTotal.toFixed(1),        cor: '#00ff41' },
+          { label: 'PEDAIS',    valor: totalRides,                 cor: '#00ff41' },
+          { label: 'STREAK',    valor: `${perfil.streak_days}🔥`,  cor: '#f0c030' },
+        ].map(({ label, valor, cor }) => (
+          <div key={label} className="stat-cell text-center">
+            <div style={{ color: cor, fontSize: '9px', fontFamily: 'inherit', marginBottom: '4px' }}>{valor}</div>
+            <div style={{ color: '#444', fontSize: '5px', fontFamily: 'inherit' }}>{label}</div>
+          </div>
+        ))}
+      </div>
       <div className="grid grid-cols-3 gap-2 mb-3">
         {[
-          { label: 'KM TOTAL',  valor: kmTotal.toFixed(1),  cor: '#00ff41' },
-          { label: 'PEDAIS',    valor: totalRides,           cor: '#00ff41' },
-          { label: 'STREAK',    valor: `${perfil.streak_days}🔥`, cor: '#f0c030' },
+          { label: 'XP TOTAL',   valor: perfil.xp,    cor: '#f0c030' },
+          { label: 'BOSSES',     valor: bossDefeats,  cor: '#e74c3c' },
+          { label: 'CONQUISTAS', valor: `${BADGES.filter(b => b.desbloqueada).length}/${BADGES.length}`, cor: '#9b59b6' },
         ].map(({ label, valor, cor }) => (
           <div key={label} className="stat-cell text-center">
             <div style={{ color: cor, fontSize: '9px', fontFamily: 'inherit', marginBottom: '4px' }}>{valor}</div>
@@ -151,24 +160,35 @@ export default function Profile() {
         ))}
       </div>
 
-      {/* Badges */}
-      <div className="pixel-box mb-3">
-        <div className="flex items-center justify-between px-3 pt-2 pb-2">
-          <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ CONQUISTAS</span>
-          <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>
-            {BADGES.filter(b => b.desbloqueada).length}/{BADGES.length}
-          </span>
-        </div>
-        <div className="grid grid-cols-5 gap-1 px-3 pb-3">
-          {BADGES.map(b => (
-            <div key={b.id} className={`badge-slot${b.desbloqueada ? ' unlocked' : ''}`}>
-              <span style={{ fontSize: '18px', lineHeight: 1 }}>{b.icon}</span>
-              <span style={{ fontSize: '5px', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.3,
-                color: b.desbloqueada ? '#f0c030' : '#333' }}>{b.label}</span>
+      {/* Link para histórico */}
+      <Link href="/rides" className="pixel-btn pixel-btn-purple text-xs py-3 mb-3" style={{ display: 'block' }}>
+        📋 VER HISTÓRICO DE PEDAIS
+      </Link>
+
+      {/* Badges — 4 colunas com categorias */}
+      {['KM', 'STREAK', 'NÍVEL'].map(cat => {
+        const grupo = BADGES.filter(b => b.cat === cat)
+        return (
+          <div key={cat} className="pixel-box mb-3">
+            <div className="flex items-center justify-between px-3 pt-2 pb-2">
+              <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ {cat}</span>
+              <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>
+                {grupo.filter(b => b.desbloqueada).length}/{grupo.length}
+              </span>
             </div>
-          ))}
-        </div>
-      </div>
+            <div className="grid grid-cols-5 gap-1 px-3 pb-3">
+              {grupo.map(b => (
+                <div key={b.id} className={`badge-slot${b.desbloqueada ? ' unlocked' : ''}`}
+                     title={b.desc}>
+                  <span style={{ fontSize: '18px', lineHeight: 1 }}>{b.icon}</span>
+                  <span style={{ fontSize: '5px', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.3,
+                    color: b.desbloqueada ? '#f0c030' : '#333' }}>{b.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })}
 
       {/* Feedbacks */}
       {erro && (

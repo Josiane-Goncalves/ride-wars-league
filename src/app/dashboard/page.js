@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase'
 import { calcularNivel } from '@/lib/xp'
 import { getBossAtual, getSegundosAteFimDaSemana, getSegundosAteMeioNoite, formatarCountdown, getWeekKey } from '@/lib/bosses'
 import { getMissoesDodia } from '@/lib/missions'
+import { calcularBadges } from '@/lib/badges'
 import Avatar, { AvatarPicker } from '@/components/Avatar'
 
 export default function Dashboard() {
@@ -290,14 +291,7 @@ export default function Dashboard() {
   if (nivel.nivel >= 2)             feedEventos.push({ icon: '★',  texto: `NÍV ${nivel.nivel} — ${nivel.titulo}`, cor: '#9b59b6' })
   if (feedEventos.length === 0)     feedEventos.push({ icon: '○',  texto: 'PEDAL HOJE E GANHE XP',        cor: '#333' })
 
-  // Badges
-  const BADGES = [
-    { id: 'pedal',    icon: '🚴', label: '1º PEDAL',  desbloqueada: kmTotal > 0 },
-    { id: 'cent',     icon: '💯', label: '100 KM',     desbloqueada: kmTotal >= 100 },
-    { id: 'streak7',  icon: '🔥', label: 'STREAK 7',  desbloqueada: perfil.streak_days >= 7 },
-    { id: 'amador',   icon: '⭐', label: 'AMADOR',     desbloqueada: nivel.nivel >= 2 },
-    { id: 'vet',      icon: '🏆', label: 'VETERANO',   desbloqueada: nivel.nivel >= 3 },
-  ]
+  const BADGES = calcularBadges({ kmTotal, streakDias: perfil.streak_days, nivel: nivel.nivel })
 
   // Temporada
   const FIM_SEASON      = new Date('2026-06-30')
@@ -512,12 +506,12 @@ export default function Dashboard() {
           <div className="pixel-box mb-3">
             <div className="flex items-center justify-between px-3 pt-2 pb-2">
               <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ CONQUISTAS</span>
-              <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>
-                {BADGES.filter(b => b.desbloqueada).length}/{BADGES.length}
-              </span>
+              <Link href="/profile" style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
+                {BADGES.filter(b => b.desbloqueada).length}/{BADGES.length} VER →
+              </Link>
             </div>
             <div className="grid grid-cols-5 gap-1 px-3 pb-3">
-              {BADGES.map(b => (
+              {BADGES.slice(0, 10).map(b => (
                 <div key={b.id} className={`badge-slot${b.desbloqueada ? ' unlocked' : ''}`}>
                   <span style={{ fontSize: '18px', lineHeight: 1 }}>{b.icon}</span>
                   <span style={{
