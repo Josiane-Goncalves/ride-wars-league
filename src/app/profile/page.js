@@ -10,9 +10,10 @@ import Avatar, { AvatarPicker, getAvatarById } from '@/components/Avatar'
 
 export default function Profile() {
   const [perfil, setPerfil]     = useState(null)
-  const [kmTotal, setKmTotal]       = useState(0)
-  const [totalRides, setTotalRides] = useState(0)
+  const [kmTotal, setKmTotal]         = useState(0)
+  const [totalRides, setTotalRides]   = useState(0)
   const [bossDefeats, setBossDefeats] = useState(0)
+  const [kmPorSemana, setKmPorSemana] = useState([])
   const [carregando, setCarregando] = useState(true)
 
   // Campos editáveis
@@ -37,7 +38,7 @@ export default function Profile() {
 
     const [{ data: p }, { data: rides }, { data: defeats }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', user.id).single(),
-      supabase.from('rides').select('km').eq('user_id', user.id),
+      supabase.from('rides').select('km, ride_date').eq('user_id', user.id),
       supabase.from('boss_defeats').select('id').eq('user_id', user.id),
     ])
 
@@ -54,6 +55,24 @@ export default function Profile() {
     setKmTotal(km)
     setTotalRides((rides || []).length)
     setBossDefeats((defeats || []).length)
+
+    // Agrupa km por semana (últimas 6)
+    const semanas = []
+    for (let w = 5; w >= 0; w--) {
+      const ini = new Date()
+      ini.setDate(ini.getDate() - ini.getDay() - w * 7)
+      ini.setHours(0, 0, 0, 0)
+      const fim = new Date(ini)
+      fim.setDate(fim.getDate() + 6)
+      const iniStr = ini.toISOString().split('T')[0]
+      const fimStr = fim.toISOString().split('T')[0]
+      const kmW = (rides || [])
+        .filter(r => r.ride_date >= iniStr && r.ride_date <= fimStr)
+        .reduce((a, r) => a + Number(r.km), 0)
+      const label = `${ini.getDate()}/${ini.getMonth() + 1}`
+      semanas.push({ label, km: kmW })
+    }
+    setKmPorSemana(semanas)
     setCarregando(false)
   }
 
@@ -167,6 +186,44 @@ export default function Profile() {
       <Link href="/rides" className="pixel-btn pixel-btn-purple text-xs py-3 mb-3" style={{ display: 'block' }}>
         📋 VER HISTÓRICO DE PEDAIS
       </Link>
+
+      {/* Gráfico semanal */}
+      {kmPorSemana.some(s => s.km > 0) && (() => {
+        const maxKm = Math.max(...kmPorSemana.map(s => s.km), 1)
+        const W = 40; const H = 48; const GAP = 4
+        return (
+          <div className="pixel-box mb-3 p-3">
+            <p style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit', marginBottom: '10px' }}>
+              ▸ KM POR SEMANA
+            </p>
+            <svg width="100%" viewBox={`0 0 ${kmPorSemana.length * (W + GAP)} ${H + 20}`}
+                 style={{ display: 'block' }}>
+              {kmPorSemana.map((s, i) => {
+                const barH = Math.max(2, Math.round((s.km / maxKm) * H))
+                const x = i * (W + GAP)
+                const isLast = i === kmPorSemana.length - 1
+                return (
+                  <g key={i}>
+                    <rect x={x} y={H - barH} width={W} height={barH}
+                      fill={isLast ? '#00ff41' : '#1a3a1a'} />
+                    {s.km > 0 && (
+                      <text x={x + W / 2} y={H - barH - 3} textAnchor="middle"
+                        fill={isLast ? '#00ff41' : '#555'}
+                        style={{ fontSize: '7px', fontFamily: 'inherit' }}>
+                        {Math.round(s.km)}
+                      </text>
+                    )}
+                    <text x={x + W / 2} y={H + 14} textAnchor="middle"
+                      fill="#333" style={{ fontSize: '6px', fontFamily: 'inherit' }}>
+                      {s.label}
+                    </text>
+                  </g>
+                )
+              })}
+            </svg>
+          </div>
+        )
+      })()}
 
       {/* Badges — 4 colunas com categorias */}
       {['KM', 'STREAK', 'NÍVEL'].map(cat => {

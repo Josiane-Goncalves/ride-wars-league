@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { calcularNivel } from '@/lib/xp'
 import { getBossAtual, getSegundosAteFimDaSemana, getSegundosAteMeioNoite, formatarCountdown, getWeekKey } from '@/lib/bosses'
-import { getMissoesDodia } from '@/lib/missions'
+import { getMissoesDodia, getMissoesDaSemana } from '@/lib/missions'
 import { calcularBadges } from '@/lib/badges'
 import ToastContainer, { useToasts } from '@/components/Toast'
 import { getMensagemById } from '@/lib/taunts'
@@ -24,7 +24,8 @@ export default function Dashboard() {
   const [carregando, setCarregando]       = useState(true)
   const [bossDerotado, setBossDerrotado]    = useState(false)
   const [countdown, setCountdown]           = useState('')
-  const [missoesCompletas, setMissoesCompletas] = useState(new Set())
+  const [missoesCompletas, setMissoesCompletas]           = useState(new Set())
+  const [missoesSemanaisCompletas, setMissoesSemanaisCompletas] = useState(new Set())
   const [maxKmHoje, setMaxKmHoje]           = useState(0)
   const [pedaisSemana, setPedaisSemana]     = useState(0)
   const [streakCountdown, setStreakCountdown] = useState('')
@@ -110,7 +111,7 @@ export default function Dashboard() {
     const hoje = new Date().toISOString().split('T')[0]
 
     const [
-      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }, { data: bossRow }, { data: missaoRows }, { data: tauntRows }
+      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }, { data: bossRow }, { data: missaoRows }, { data: tauntRows }, { data: missaoSemRows }
     ] = await Promise.all([
       supabase.from('rides').select('km, ride_date').eq('user_id', userId)
         .gte('ride_date', dataSemana),
@@ -129,6 +130,8 @@ export default function Dashboard() {
       supabase.from('taunts')
         .select('id, message_key, seen, from_user_id, group_id, profiles!taunts_from_user_id_fkey(nickname)')
         .eq('to_user_id', userId).order('created_at', { ascending: false }).limit(5),
+      supabase.from('mission_completions')
+        .select('mission_id').eq('user_id', userId).eq('mission_date', weekKey),
     ])
 
     const kmSemanaVal  = (s || []).reduce((a, r) => a + Number(r.km), 0)
@@ -183,6 +186,27 @@ export default function Dashboard() {
     novasCompletas.forEach(mc =>
       toastFila.push({ m: `✓ ${mc.texto} +${mc.xp} XP`, t: 'missao' })
     )
+
+    // Missões semanais
+    const completadasSemanaJa = new Set((missaoSemRows || []).map(r => r.mission_id))
+    const missoesSemana = getMissoesDaSemana(weekKey)
+    const novasSemanais = missoesSemana.filter(m => !completadasSemanaJa.has(m.id) && m.checar(dadosMissao))
+    if (novasSemanais.length > 0) {
+      const xpSem = novasSemanais.reduce((sum, m) => sum + m.xp, 0)
+      await Promise.all([
+        ...novasSemanais.map(m =>
+          supabase.from('mission_completions').insert({ user_id: userId, mission_id: m.id, mission_date: weekKey, xp_earned: m.xp })
+        ),
+        supabase.from('profiles').update({ xp: perfilData.xp + xpSem }).eq('id', userId),
+      ])
+      perfilData = { ...perfilData, xp: perfilData.xp + xpSem }
+      novasSemanais.forEach(m => completadasSemanaJa.add(m.id))
+    }
+    setMissoesSemanaisCompletas(completadasSemanaJa)
+    novasSemanais.forEach(m =>
+      toastFila.push({ m: `✓ ${m.texto} +${m.xp} XP`, t: 'missao' })
+    )
+
     if (toastFila.length > 0) {
       toastFila.forEach(({ m: msg, t: tipo }, i) => {
         setTimeout(() => addToast(msg, tipo), i * 600)
@@ -328,7 +352,8 @@ export default function Dashboard() {
   const META_SEMANAL = perfil.weekly_goal || 50
   const streakEmRisco = perfil.streak_days >= 2 && !pedalouHoje && perfil.last_ride_date === ontem
 
-  const missoesHoje    = getMissoesDodia(hoje)
+  const missoesHoje      = getMissoesDodia(hoje)
+  const missoesDaSemana  = getMissoesDaSemana(getWeekKey())
   const dadosMissaoUI  = {
     pedalouHoje, maxKmHoje, streakDias: perfil.streak_days,
     pedaisSemana, kmSemana: Number(kmSemana),
@@ -524,6 +549,31 @@ export default function Dashboard() {
                       {completa ? '✓' : '+'}{missao.xp}XP
                     </span>
                   )}
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Missões semanais */}
+          <div className="pixel-box mb-3" style={{ borderColor: '#9b59b6' }}>
+            <div className="flex items-center justify-between px-3 pt-2 pb-1">
+              <span style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit' }}>▸ MISSÕES SEMANAIS</span>
+              <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
+                {missoesDaSemana.filter(m => missoesSemanaisCompletas.has(m.id) || m.checar(dadosMissaoUI)).length}/2
+              </span>
+            </div>
+            {missoesDaSemana.map(missao => {
+              const completa = missoesSemanaisCompletas.has(missao.id) || missao.checar(dadosMissaoUI)
+              return (
+                <div key={missao.id} className="mission-row">
+                  <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{completa ? '✓' : '○'}</span>
+                  <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{missao.icon}</span>
+                  <span style={{ color: completa ? '#00ff41' : '#555', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
+                    {missao.texto}
+                  </span>
+                  <span style={{ color: completa ? '#f0c030' : '#333', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                    {completa ? '✓' : '+'}{missao.xp}XP
+                  </span>
                 </div>
               )
             })}

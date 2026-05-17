@@ -16,6 +16,8 @@ export default function RegisterRide() {
   const [kmSalvo, setKmSalvo]       = useState(null)
   const [novasBadges, setNovasBadges] = useState([])
   const [kmTotal, setKmTotal]       = useState(0)
+  const [maxKmAnterior, setMaxKmAnterior] = useState(0)
+  const [novoRecorde, setNovoRecorde]     = useState(false)
   const [erro, setErro]             = useState('')
   const [mostrarDetalhes, setMostrarDetalhes] = useState(false)
 
@@ -61,7 +63,9 @@ export default function RegisterRide() {
 
     if (!perfilData) { router.push('/dashboard'); return }
     setPerfil(perfilData)
-    setKmTotal((ridesData || []).reduce((a, r) => a + Number(r.km), 0))
+    const lista = ridesData || []
+    setKmTotal(lista.reduce((a, r) => a + Number(r.km), 0))
+    setMaxKmAnterior(lista.length > 0 ? Math.max(...lista.map(r => Number(r.km))) : 0)
     setCarregando(false)
   }
 
@@ -166,6 +170,7 @@ export default function RegisterRide() {
     const badgesAntes  = calcularBadges({ kmTotal, streakDias: perfil.streak_days, nivel: nivelAntesBadge })
     const badgesDepois = calcularBadges({ kmTotal: kmTotal + kmNum, streakDias: novoStreak, nivel: nivelDepoisBadge })
     setNovasBadges(badgesDepois.filter((b, i) => b.desbloqueada && !badgesAntes[i].desbloqueada))
+    setNovoRecorde(maxKmAnterior > 0 && kmNum > maxKmAnterior)
 
     setKmSalvo(kmNum)
     setXpGanho(xp)
@@ -232,6 +237,18 @@ export default function RegisterRide() {
               <p style={{ color: '#f0c030', fontSize: '10px', fontFamily: 'inherit' }}>★ LEVEL UP! ★</p>
               <p style={{ color: '#fff', fontSize: '8px', fontFamily: 'inherit', marginTop: '6px' }}>
                 LVL {nivelDepois.nivel} — {nivelDepois.titulo}
+              </p>
+            </div>
+          )}
+
+          {/* Recorde pessoal */}
+          {novoRecorde && (
+            <div className="blink mb-3 p-3" style={{ border: '3px solid #f0c030' }}>
+              <p style={{ color: '#f0c030', fontSize: '9px', fontFamily: 'inherit' }}>
+                🏅 NOVO RECORDE PESSOAL!
+              </p>
+              <p style={{ color: '#fff', fontSize: '7px', fontFamily: 'inherit', marginTop: '4px' }}>
+                SEU MAIOR PEDAL: {Number(kmSalvo).toFixed(1)} KM
               </p>
             </div>
           )}

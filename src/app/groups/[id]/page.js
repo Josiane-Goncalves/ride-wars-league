@@ -26,6 +26,7 @@ export default function GroupDetail() {
   const [salvandoDesafio, setSalvandoDesafio] = useState(false)
 
   const [rankingSemana, setRankingSemana] = useState([])
+  const [feedAtividade, setFeedAtividade] = useState([])
   const [copiado, setCopiado]           = useState(false)
   const [erro, setErro]                 = useState('')
   const [sucesso, setSucesso]           = useState('')
@@ -97,6 +98,18 @@ export default function GroupDetail() {
       .sort((a, b) => b.kmSemana - a.kmSemana)
 
     setRankingSemana(semanaOrdenado)
+
+    // Feed: últimos 10 pedais dos membros
+    const { data: feedData } = await supabase
+      .from('rides')
+      .select('user_id, km, xp_earned, ride_date, profiles!rides_user_id_fkey(nickname)')
+      .order('ride_date', { ascending: false })
+      .limit(60)
+
+    const feed = (feedData || [])
+      .filter(r => memberIdSet.has(r.user_id))
+      .slice(0, 10)
+    setFeedAtividade(feed)
     setCarregando(false)
   }
 
@@ -483,6 +496,42 @@ export default function GroupDetail() {
           <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginTop: '6px' }}>
             CRIE O PRIMEIRO DESAFIO DO GRUPO!
           </p>
+        </div>
+      )}
+
+      {/* Feed de atividade */}
+      {feedAtividade.length > 0 && (
+        <div className="pixel-box mb-3">
+          <div className="px-3 pt-2 pb-1">
+            <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ ATIVIDADE RECENTE</span>
+          </div>
+          {feedAtividade.map((r, i) => {
+            const éVocê = r.user_id === perfil.id
+            const hoje = new Date().toISOString().split('T')[0]
+            const ontem = new Date(Date.now() - 86400000).toISOString().split('T')[0]
+            const quando = r.ride_date === hoje ? 'HOJE' : r.ride_date === ontem ? 'ONTEM' : r.ride_date
+            return (
+              <div key={i} className="mission-row">
+                <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>🚴</span>
+                <div style={{ flex: 1 }}>
+                  <span style={{ color: éVocê ? '#00ff41' : '#aaa', fontSize: '7px', fontFamily: 'inherit' }}>
+                    {r.profiles?.nickname || '???'}
+                  </span>
+                  <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit', marginLeft: '6px' }}>
+                    {quando}
+                  </span>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>
+                    {Number(r.km).toFixed(1)}km
+                  </span>
+                  <span style={{ color: '#f0c030', fontSize: '6px', fontFamily: 'inherit', marginLeft: '6px' }}>
+                    +{r.xp_earned}xp
+                  </span>
+                </div>
+              </div>
+            )
+          })}
         </div>
       )}
 

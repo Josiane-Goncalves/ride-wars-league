@@ -1,3 +1,24 @@
+export const MISSAO_SEMANAL_POOL = [
+  { id: 'sem_5pedais',  icon: '🔄', texto: '5 PEDAIS NA SEMANA',    xp: 250, checar: (d) => d.pedaisSemana >= 5 },
+  { id: 'sem_150km',    icon: '🛣️', texto: '150KM NA SEMANA',       xp: 350, checar: (d) => d.kmSemana >= 150 },
+  { id: 'sem_280km',    icon: '🚀', texto: '280KM NA SEMANA',       xp: 500, checar: (d) => d.kmSemana >= 280 },
+  { id: 'sem_streak5',  icon: '🔥', texto: 'STREAK DE 5 DIAS',      xp: 280, checar: (d) => d.streakDias >= 5 },
+  { id: 'sem_streak10', icon: '💎', texto: 'STREAK DE 10 DIAS',     xp: 400, checar: (d) => d.streakDias >= 10 },
+  { id: 'sem_boss',     icon: '💀', texto: 'DERROTAR O BOSS',       xp: 300, checar: (d) => d.bossDerrotado },
+]
+
+// 2 missões semanais fixas por semana, selecionadas por seed da weekKey
+export function getMissoesDaSemana(weekKey) {
+  const seed = weekKey.split('-W').reduce((a, n) => a * 100 + parseInt(n), 0)
+  const indices = new Set()
+  let i = 0
+  while (indices.size < 2) {
+    indices.add((seed * 31 + i * 17) % MISSAO_SEMANAL_POOL.length)
+    i++
+  }
+  return [...indices].map(idx => MISSAO_SEMANAL_POOL[idx])
+}
+
 export const MISSAO_POOL = [
   { id: 'pedal_hoje',  icon: '🚴', texto: 'PEDALAR HOJE',          xp: 50,  checar: (d) => d.pedalouHoje },
   { id: 'km20_hoje',   icon: '📏', texto: 'PEDAL DE 20KM+ HOJE',   xp: 60,  checar: (d) => d.maxKmHoje >= 20 },

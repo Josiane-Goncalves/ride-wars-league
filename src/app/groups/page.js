@@ -15,9 +15,10 @@ export default function Groups() {
   const [carregando, setCarregando] = useState(true)
 
   // Criar grupo
-  const [criando, setCriando]     = useState(false)
-  const [nomeGrupo, setNomeGrupo] = useState('')
-  const [salvando, setSalvando]   = useState(false)
+  const [criando, setCriando]       = useState(false)
+  const [nomeGrupo, setNomeGrupo]   = useState('')
+  const [isPublico, setIsPublico]   = useState(false)
+  const [salvando, setSalvando]     = useState(false)
 
   // Entrar em grupo
   const [entrando, setEntrando]   = useState(false)
@@ -68,6 +69,7 @@ export default function Groups() {
       name:       nomeGrupo.trim(),
       created_by: user.id,
       invite_code,
+      is_public:  isPublico,
     }).select().single()
 
     if (error || !novoGrupo) {
@@ -174,16 +176,23 @@ export default function Groups() {
 
       {/* Botões de ação */}
       {!criando && !entrando && (
-        <div className="flex gap-3 mb-4">
-          <button onClick={() => { setCriando(true); setEntrando(false); setErro(''); setSucesso('') }}
-            className="pixel-btn flex-1 text-xs py-3">
-            + CRIAR GRUPO
-          </button>
-          <button onClick={() => { setEntrando(true); setCriando(false); setErro(''); setSucesso('') }}
-            className="pixel-btn pixel-btn-purple flex-1 text-xs py-3">
-            ⚔ ENTRAR
-          </button>
-        </div>
+        <>
+          <div className="flex gap-3 mb-2">
+            <button onClick={() => { setCriando(true); setEntrando(false); setErro(''); setSucesso('') }}
+              className="pixel-btn flex-1 text-xs py-3">
+              + CRIAR GRUPO
+            </button>
+            <button onClick={() => { setEntrando(true); setCriando(false); setErro(''); setSucesso('') }}
+              className="pixel-btn pixel-btn-purple flex-1 text-xs py-3">
+              ⚔ ENTRAR
+            </button>
+          </div>
+          <Link href="/groups/explore"
+            className="pixel-btn text-xs py-2 mb-4"
+            style={{ display: 'block', textAlign: 'center', fontSize: '7px', background: 'transparent', border: '2px solid #333', color: '#555' }}>
+            🔍 EXPLORAR GRUPOS PÚBLICOS
+          </Link>
+        </>
       )}
 
       {/* Formulário: criar grupo */}
@@ -196,6 +205,21 @@ export default function Groups() {
             <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>NOME DO GRUPO</label>
             <input type="text" value={nomeGrupo} onChange={e => setNomeGrupo(e.target.value)}
               required maxLength={30} className="pixel-input" placeholder="MTB Raiz" />
+          </div>
+          <div className="mb-3 flex items-center gap-3">
+            <button type="button" onClick={() => setIsPublico(v => !v)}
+              style={{
+                width: '20px', height: '20px', border: `3px solid ${isPublico ? '#00ff41' : '#333'}`,
+                background: isPublico ? '#00ff41' : 'transparent', cursor: 'pointer', flexShrink: 0,
+              }} />
+            <div>
+              <p style={{ color: isPublico ? '#00ff41' : '#555', fontSize: '7px', fontFamily: 'inherit' }}>
+                GRUPO PÚBLICO
+              </p>
+              <p style={{ color: '#333', fontSize: '5px', fontFamily: 'inherit', marginTop: '2px' }}>
+                APARECE NA PÁGINA DE EXPLORAÇÃO
+              </p>
+            </div>
           </div>
           <div className="flex gap-3">
             <button type="button" onClick={() => setCriando(false)}
