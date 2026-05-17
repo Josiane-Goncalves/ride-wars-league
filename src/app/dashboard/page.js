@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { calcularNivel } from '@/lib/xp'
 import { getBossAtual, getSegundosAteFimDaSemana, formatarCountdown, getWeekKey } from '@/lib/bosses'
+import { getMissoesDodia } from '@/lib/missions'
 import Avatar, { AvatarPicker } from '@/components/Avatar'
 
 export default function Dashboard() {
@@ -16,8 +17,11 @@ export default function Dashboard() {
   const [ranking, setRanking]             = useState([])
   const [rankingSemanal, setRankingSemanal] = useState([])
   const [carregando, setCarregando]       = useState(true)
-  const [bossDerotado, setBossDerrotado]  = useState(false)
-  const [countdown, setCountdown]         = useState('')
+  const [bossDerotado, setBossDerrotado]    = useState(false)
+  const [countdown, setCountdown]           = useState('')
+  const [missoesCompletas, setMissoesCompletas] = useState(new Set())
+  const [maxKmHoje, setMaxKmHoje]           = useState(0)
+  const [pedaisSemana, setPedaisSemana]     = useState(0)
 
   // Estado do formulário de primeiro acesso
   const [configurandoPerfil, setConfigurandoPerfil] = useState(false)
@@ -72,10 +76,12 @@ export default function Dashboard() {
 
     const weekKey = getWeekKey()
 
+    const hoje = new Date().toISOString().split('T')[0]
+
     const [
-      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }, { data: bossRow }
+      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }, { data: bossRow }, { data: missaoRows }
     ] = await Promise.all([
-      supabase.from('rides').select('km').eq('user_id', userId)
+      supabase.from('rides').select('km, ride_date').eq('user_id', userId)
         .gte('ride_date', dataSemana),
       supabase.from('rides').select('km').eq('user_id', userId)
         .gte('ride_date', inicioMes.toISOString().split('T')[0]),
@@ -87,19 +93,52 @@ export default function Dashboard() {
         .gte('ride_date', dataSemana),
       supabase.from('boss_defeats')
         .select('id').eq('user_id', userId).eq('boss_week', weekKey).maybeSingle(),
+      supabase.from('mission_completions')
+        .select('mission_id').eq('user_id', userId).eq('mission_date', hoje),
     ])
 
-    const kmSemanaVal = (s || []).reduce((a, r) => a + Number(r.km), 0)
-    const boss = getBossAtual()
+    const kmSemanaVal  = (s || []).reduce((a, r) => a + Number(r.km), 0)
+    const maxKmHojeVal = Math.max(0, ...(s || []).filter(r => r.ride_date === hoje).map(r => Number(r.km)))
+    const pedaisSemVal = (s || []).length
+    const boss         = getBossAtual()
+    const bossDerr     = !!(bossRow || kmSemanaVal >= boss.hp)
 
-    // Award XP ao derrotar o boss pela primeira vez nesta semana
+    // Award XP ao derrotar o boss pela primeira vez
     if (!bossRow && kmSemanaVal >= boss.hp) {
       await supabase.from('boss_defeats').insert({ user_id: userId, boss_week: weekKey, xp_earned: boss.xp })
-      await supabase.from('profiles').update({ xp: (perfilData.xp || 0) + boss.xp }).eq('id', userId)
       perfilData = { ...perfilData, xp: (perfilData.xp || 0) + boss.xp }
     }
 
-    setBossDerrotado(!!(bossRow || kmSemanaVal >= boss.hp))
+    // Verifica missões do dia e premia as recém-completadas
+    const completadasJa = new Set((missaoRows || []).map(r => r.mission_id))
+    const dadosMissao   = {
+      pedalouHoje:  perfilData.last_ride_date === hoje,
+      maxKmHoje:    maxKmHojeVal,
+      streakDias:   perfilData.streak_days,
+      pedaisSemana: pedaisSemVal,
+      kmSemana:     kmSemanaVal,
+      bossHp:       boss.hp,
+      bossDerrotado: bossDerr,
+    }
+    const missoesHoje  = getMissoesDodia(hoje)
+    const novasCompletas = missoesHoje.filter(m => m.xp > 0 && !completadasJa.has(m.id) && m.checar(dadosMissao))
+
+    if (novasCompletas.length > 0) {
+      const xpMissoes = novasCompletas.reduce((sum, m) => sum + m.xp, 0)
+      await Promise.all([
+        ...novasCompletas.map(m =>
+          supabase.from('mission_completions').insert({ user_id: userId, mission_id: m.id, mission_date: hoje, xp_earned: m.xp })
+        ),
+        supabase.from('profiles').update({ xp: perfilData.xp + xpMissoes }).eq('id', userId),
+      ])
+      perfilData = { ...perfilData, xp: perfilData.xp + xpMissoes }
+      novasCompletas.forEach(m => completadasJa.add(m.id))
+    }
+
+    setBossDerrotado(bossDerr)
+    setMaxKmHoje(maxKmHojeVal)
+    setPedaisSemana(pedaisSemVal)
+    setMissoesCompletas(completadasJa)
 
     setPerfil(perfilData)
     setKmSemana(kmSemanaVal.toFixed(1))
@@ -229,9 +268,12 @@ export default function Dashboard() {
   const pedalouHoje = perfil.last_ride_date === hoje
   const META_SEMANAL = 50
 
-  // Missões
-  const progressoStreak = Math.min((perfil.streak_days / 7) * 100, 100)
-  const progressoMeta   = Math.min((Number(kmSemana) / META_SEMANAL) * 100, 100)
+  const missoesHoje    = getMissoesDodia(hoje)
+  const dadosMissaoUI  = {
+    pedalouHoje, maxKmHoje, streakDias: perfil.streak_days,
+    pedaisSemana, kmSemana: Number(kmSemana),
+    bossHp: boss.hp, bossDerrotado: bossDerotado,
+  }
 
   // Feed de atividade
   const feedEventos = []
@@ -383,42 +425,33 @@ export default function Dashboard() {
             ))}
           </div>
 
-          {/* Missões */}
+          {/* Missões diárias */}
           <div className="pixel-box-purple mb-3">
             <div className="flex items-center justify-between px-3 pt-2 pb-1">
-              <span style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit' }}>▸ MISSÕES</span>
-              <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>DIÁRIAS</span>
-            </div>
-            <div className="mission-row">
-              <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{pedalouHoje ? '✓' : '○'}</span>
-              <span style={{ color: pedalouHoje ? '#00ff41' : '#555', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
-                PEDALAR HOJE
-              </span>
-              {pedalouHoje
-                ? <span style={{ color: '#00ff41', fontSize: '6px', fontFamily: 'inherit' }}>FEITO!</span>
-                : <span style={{ color: '#e74c3c', fontSize: '6px', fontFamily: 'inherit' }}>PENDENTE</span>
-              }
-            </div>
-            <div className="mission-row">
-              <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{perfil.streak_days >= 7 ? '✓' : '○'}</span>
-              <span style={{ color: '#555', fontSize: '7px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>STREAK 7D</span>
-              <div className="mini-bar-container" style={{ margin: '0 6px' }}>
-                <div className="mini-bar-fill-gold" style={{ width: `${progressoStreak}%` }} />
-              </div>
-              <span style={{ color: '#f0c030', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
-                {perfil.streak_days}/7
+              <span style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit' }}>▸ MISSÕES DIÁRIAS</span>
+              <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
+                {missoesHoje.filter(m => missoesCompletas.has(m.id) || m.checar(dadosMissaoUI)).length}/3
               </span>
             </div>
-            <div className="mission-row">
-              <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{Number(kmSemana) >= META_SEMANAL ? '✓' : '○'}</span>
-              <span style={{ color: '#555', fontSize: '7px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>META {META_SEMANAL}KM</span>
-              <div className="mini-bar-container" style={{ margin: '0 6px' }}>
-                <div className="mini-bar-fill-green" style={{ width: `${progressoMeta}%` }} />
-              </div>
-              <span style={{ color: '#00ff41', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
-                {kmSemana}/{META_SEMANAL}
-              </span>
-            </div>
+            {missoesHoje.map((missao) => {
+              const completa = missoesCompletas.has(missao.id) || missao.checar(dadosMissaoUI)
+              return (
+                <div key={missao.id} className="mission-row">
+                  <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>
+                    {completa ? '✓' : '○'}
+                  </span>
+                  <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{missao.icon}</span>
+                  <span style={{ color: completa ? '#00ff41' : '#555', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
+                    {missao.texto}
+                  </span>
+                  {missao.xp > 0 && (
+                    <span style={{ color: completa ? '#f0c030' : '#333', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                      {completa ? '✓' : '+'}{missao.xp}XP
+                    </span>
+                  )}
+                </div>
+              )
+            })}
           </div>
 
           {/* Grupos */}

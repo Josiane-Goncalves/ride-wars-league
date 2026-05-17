@@ -1,14 +1,15 @@
+// HP máximo: 200 km por semana
 const BOSSES = [
-  { id: 'pneu',    nome: 'PNEU FURADO',        emoji: '🔧', desc: '"Sempre na hora errada"',       hp: 50,  xp: 150 },
-  { id: 'corrente',nome: 'CORRENTE ENFERRUJADA',emoji: '⛓',  desc: '"Ranger até a derrota"',        hp: 60,  xp: 180 },
-  { id: 'vaca',    nome: 'A VACA DA ESTRADA',   emoji: '🐄', desc: '"Para não parar na cidade"',    hp: 70,  xp: 200 },
-  { id: 'cachorro',nome: 'O CACHORRO FEROZ',    emoji: '🐕', desc: '"Late mas pedala mais rápido"', hp: 65,  xp: 200 },
-  { id: 'calor',   nome: 'O CALOR ABSURDO',     emoji: '☀️', desc: '"40°C e subindo"',              hp: 75,  xp: 220 },
-  { id: 'subida',  nome: 'A SUBIDA SEM FIM',    emoji: '⛰',  desc: '"Não tem topo"',               hp: 100, xp: 300 },
-  { id: 'chuva',   nome: 'CHUVA DE GRANIZO',    emoji: '🌧', desc: '"Quem pedala na chuva é lenda"',hp: 60,  xp: 180 },
-  { id: 'barro',   nome: 'O BARRO PESADO',      emoji: '💧', desc: '"Trail depois da chuva"',       hp: 55,  xp: 160 },
-  { id: 'vento',   nome: 'O VENTO CONTRA',      emoji: '💨', desc: '"Invisível. Cruel. Implacável"',hp: 80,  xp: 240 },
-  { id: 'lama',    nome: 'REI DA LAMA',         emoji: '🏔', desc: '"Você vai sujar tudo"',         hp: 90,  xp: 270 },
+  { id: 'pneu',    nome: 'PNEU FURADO',        emoji: '🔧', desc: '"Sempre na hora errada"',        hp: 60,  xp: 180 },
+  { id: 'corrente',nome: 'CORRENTE ENFERRUJADA',emoji: '⛓',  desc: '"Ranger até a derrota"',         hp: 80,  xp: 220 },
+  { id: 'vaca',    nome: 'A VACA DA ESTRADA',   emoji: '🐄', desc: '"Para não parar na cidade"',     hp: 100, xp: 280 },
+  { id: 'cachorro',nome: 'O CACHORRO FEROZ',    emoji: '🐕', desc: '"Late mas pedala mais rápido"',  hp: 120, xp: 320 },
+  { id: 'calor',   nome: 'O CALOR ABSURDO',     emoji: '☀️', desc: '"40°C e subindo"',               hp: 140, xp: 380 },
+  { id: 'subida',  nome: 'A SUBIDA SEM FIM',    emoji: '⛰',  desc: '"Não tem topo"',                hp: 200, xp: 500 },
+  { id: 'chuva',   nome: 'CHUVA DE GRANIZO',    emoji: '🌧', desc: '"Quem pedala na chuva é lenda"', hp: 90,  xp: 250 },
+  { id: 'barro',   nome: 'O BARRO PESADO',      emoji: '💧', desc: '"Trail depois da chuva"',        hp: 70,  xp: 200 },
+  { id: 'vento',   nome: 'O VENTO CONTRA',      emoji: '💨', desc: '"Invisível. Cruel. Implacável"', hp: 160, xp: 420 },
+  { id: 'lama',    nome: 'REI DA LAMA',         emoji: '🏔', desc: '"Você vai sujar tudo"',          hp: 180, xp: 460 },
 ]
 
 // Retorna a chave ISO da semana atual: ex "2026-W21"
