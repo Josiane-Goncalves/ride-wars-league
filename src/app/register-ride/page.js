@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { calcularXPdoPedal, calcularNivel } from '@/lib/xp'
 import { getBossAtual } from '@/lib/bosses'
+import { calcularBadges } from '@/lib/badges'
 
 export default function RegisterRide() {
   const [perfil, setPerfil]         = useState(null)
@@ -13,6 +14,8 @@ export default function RegisterRide() {
   const [salvando, setSalvando]     = useState(false)
   const [xpGanho, setXpGanho]       = useState(null)
   const [kmSalvo, setKmSalvo]       = useState(null)
+  const [novasBadges, setNovasBadges] = useState([])
+  const [kmTotal, setKmTotal]       = useState(0)
   const [erro, setErro]             = useState('')
   const [mostrarDetalhes, setMostrarDetalhes] = useState(false)
 
@@ -51,11 +54,14 @@ export default function RegisterRide() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/'); return }
 
-    const { data: perfilData } = await supabase
-      .from('profiles').select('*').eq('id', user.id).single()
+    const [{ data: perfilData }, { data: ridesData }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', user.id).single(),
+      supabase.from('rides').select('km').eq('user_id', user.id),
+    ])
 
     if (!perfilData) { router.push('/dashboard'); return }
     setPerfil(perfilData)
+    setKmTotal((ridesData || []).reduce((a, r) => a + Number(r.km), 0))
     setCarregando(false)
   }
 
@@ -154,6 +160,13 @@ export default function RegisterRide() {
       )
     }
 
+    // Detecta badges recém-desbloqueadas
+    const nivelAntesBadge = calcularNivel(perfil.xp).nivel
+    const nivelDepoisBadge = calcularNivel(perfil.xp + xp).nivel
+    const badgesAntes  = calcularBadges({ kmTotal, streakDias: perfil.streak_days, nivel: nivelAntesBadge })
+    const badgesDepois = calcularBadges({ kmTotal: kmTotal + kmNum, streakDias: novoStreak, nivel: nivelDepoisBadge })
+    setNovasBadges(badgesDepois.filter((b, i) => b.desbloqueada && !badgesAntes[i].desbloqueada))
+
     setKmSalvo(kmNum)
     setXpGanho(xp)
     setSalvando(false)
@@ -220,6 +233,23 @@ export default function RegisterRide() {
               <p style={{ color: '#fff', fontSize: '8px', fontFamily: 'inherit', marginTop: '6px' }}>
                 LVL {nivelDepois.nivel} — {nivelDepois.titulo}
               </p>
+            </div>
+          )}
+
+          {/* Badges desbloqueadas */}
+          {novasBadges.length > 0 && (
+            <div className="blink mb-3 p-3" style={{ border: '3px solid #9b59b6' }}>
+              <p style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit', marginBottom: '8px' }}>
+                ★ BADGE{novasBadges.length > 1 ? 'S' : ''} DESBLOQUEADA{novasBadges.length > 1 ? 'S' : ''}!
+              </p>
+              <div className="flex justify-center gap-3 flex-wrap">
+                {novasBadges.map(b => (
+                  <div key={b.id} className="text-center">
+                    <div style={{ fontSize: '24px' }}>{b.icon}</div>
+                    <div style={{ color: '#f0c030', fontSize: '5px', fontFamily: 'inherit', marginTop: '3px' }}>{b.label}</div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

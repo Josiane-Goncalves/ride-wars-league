@@ -25,6 +25,7 @@ export default function GroupDetail() {
   const [dataFim, setDataFim]              = useState('')
   const [salvandoDesafio, setSalvandoDesafio] = useState(false)
 
+  const [rankingSemana, setRankingSemana] = useState([])
   const [copiado, setCopiado]           = useState(false)
   const [erro, setErro]                 = useState('')
   const [sucesso, setSucesso]           = useState('')
@@ -72,6 +73,30 @@ export default function GroupDetail() {
       .order('created_at', { ascending: false })
 
     setDesafios(desafiosData || [])
+
+    // Ranking semanal por km dos membros do grupo
+    const inicioSemana = new Date()
+    inicioSemana.setDate(inicioSemana.getDate() - inicioSemana.getDay())
+    inicioSemana.setHours(0, 0, 0, 0)
+    const dataSemana = inicioSemana.toISOString().split('T')[0]
+
+    const { data: ridesSemanais } = await supabase
+      .from('rides')
+      .select('user_id, km')
+      .gte('ride_date', dataSemana)
+
+    const memberIdSet = new Set(listaMembros.map(m => m.id))
+    const kmMap = {}
+    for (const r of (ridesSemanais || [])) {
+      if (memberIdSet.has(r.user_id)) {
+        kmMap[r.user_id] = (kmMap[r.user_id] || 0) + Number(r.km)
+      }
+    }
+    const semanaOrdenado = listaMembros
+      .map(m => ({ ...m, kmSemana: kmMap[m.id] || 0 }))
+      .sort((a, b) => b.kmSemana - a.kmSemana)
+
+    setRankingSemana(semanaOrdenado)
     setCarregando(false)
   }
 
@@ -187,9 +212,22 @@ export default function GroupDetail() {
             {grupo.invite_code}
           </p>
         </div>
-        <button onClick={copiarCodigo} className="pixel-btn text-xs px-3 py-2" style={{ fontSize: '7px' }}>
-          {copiado ? '✓ COPIADO!' : 'COPIAR'}
-        </button>
+        <div className="flex gap-2">
+          <button onClick={copiarCodigo} className="pixel-btn text-xs px-3 py-2" style={{ fontSize: '7px' }}>
+            {copiado ? '✓' : 'COPIAR'}
+          </button>
+          <button
+            onClick={() => {
+              const url = `${window.location.origin}/join/${grupo.invite_code}`
+              const texto = `⚔ Entre no meu grupo no Ride Wars League!\n${grupo.name}\n${url}`
+              window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank')
+            }}
+            style={{ background: '#25d366', border: 'none', color: '#fff',
+              fontSize: '12px', padding: '6px 10px', cursor: 'pointer' }}
+            title="Compartilhar link no WhatsApp">
+            📱
+          </button>
+        </div>
       </div>
 
       {/* Feedbacks */}
@@ -264,6 +302,30 @@ export default function GroupDetail() {
             <button onClick={() => setProvocandoMembro(null)}
               className="pixel-btn pixel-btn-red text-xs py-2 mt-3 w-full">CANCELAR</button>
           </div>
+        </div>
+      )}
+
+      {/* Ranking semanal do grupo */}
+      {rankingSemana.some(m => m.kmSemana > 0) && (
+        <div className="pixel-box mb-3">
+          <div className="flex items-center justify-between px-3 pt-2 pb-1">
+            <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ RANKING SEMANAL</span>
+            <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>KM / SEMANA</span>
+          </div>
+          {rankingSemana.map((membro, i) => {
+            const éVocê = membro.id === perfil.id
+            return (
+              <div key={membro.id} className="mission-row" style={éVocê ? { background: '#0f1f0f' } : {}}>
+                <span style={{ fontSize: '12px', width: '24px' }}>{medalhas[i] || `${i+1}.`}</span>
+                <span style={{ color: éVocê ? '#00ff41' : '#aaa', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
+                  {membro.nickname}{éVocê ? ' ◀' : ''}
+                </span>
+                <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>
+                  {Number(membro.kmSemana).toFixed(1)} km
+                </span>
+              </div>
+            )
+          })}
         </div>
       )}
 

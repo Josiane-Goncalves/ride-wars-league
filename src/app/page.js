@@ -39,7 +39,8 @@ function AuthPageContent() {
     if (error) {
       setErro('Email ou senha incorretos.')
     } else {
-      router.push('/dashboard')
+      const joinCode = searchParams.get('join')
+      router.push(joinCode ? `/join/${joinCode}` : '/dashboard')
     }
     setCarregando(false)
   }
@@ -178,6 +179,10 @@ function AuthPageContent() {
             >
               {carregando ? 'CARREGANDO...' : '▶ INICIAR JOGO'}
             </button>
+            <Link href="/forgot-password"
+              style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit', textAlign: 'center', display: 'block', marginTop: '8px' }}>
+              ESQUECI A SENHA
+            </Link>
           </form>
         )}
 
