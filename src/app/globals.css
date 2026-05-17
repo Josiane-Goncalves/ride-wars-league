@@ -129,34 +129,44 @@ body {
 
 /* Botão START arcade — pulso neon */
 @keyframes neon-pulse {
-  0%, 100% { box-shadow: 4px 4px 0px #005500, 0 0 8px #00ff41; }
-  50%       { box-shadow: 4px 4px 0px #005500, 0 0 22px #00ff41, 0 0 4px #00ff41; }
+  0%, 100% { box-shadow: 4px 4px 0px #005500, 0 0 10px #00ff41, 0 0 2px #00ff41 inset; }
+  50%       { box-shadow: 4px 4px 0px #005500, 0 0 28px #00ff41, 0 0 8px #00ff41, 0 0 4px #00ff41 inset; }
 }
 
 .pixel-btn-start {
   background: var(--pixel-green);
   color: #000;
   border: none;
-  padding: 18px 16px;
+  padding: 20px 16px;
   font-family: 'Press Start 2P', monospace;
   font-size: 11px;
   cursor: pointer;
-  animation: neon-pulse 1.8s ease-in-out infinite;
+  animation: neon-pulse 1.6s ease-in-out infinite;
   display: block;
   text-align: center;
   text-decoration: none;
   transition: transform 0.08s;
+  letter-spacing: 1px;
 }
 
 .pixel-btn-start:hover {
   transform: translate(2px, 2px);
   animation: none;
-  box-shadow: 2px 2px 0px #005500;
+  box-shadow: 2px 2px 0px #005500, 0 0 16px #00ff41;
 }
 
 .pixel-btn-start:active {
   transform: translate(4px, 4px);
   box-shadow: none;
+}
+
+/* Glow sutil nos cards ao passar o mouse */
+.pixel-box-gold:hover {
+  box-shadow: 4px 4px 0px #000, 0 0 12px rgba(240, 192, 48, 0.3);
+}
+
+.pixel-box-purple:hover {
+  box-shadow: 4px 4px 0px #000, 0 0 12px rgba(155, 89, 182, 0.3);
 }
 
 /* Célula de stat compacta (strip de 4 colunas) */
@@ -195,11 +205,13 @@ body {
 .mini-bar-fill-green {
   background: var(--pixel-green);
   height: 100%;
+  transition: width 0.8s ease;
 }
 
 .mini-bar-fill-gold {
   background: var(--pixel-gold);
   height: 100%;
+  transition: width 0.8s ease;
 }
 
 /* Hover sutil nos cards (micro-interação) */

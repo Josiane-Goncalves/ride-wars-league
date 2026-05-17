@@ -233,7 +233,7 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen pb-20 p-3">
-    <div className="max-w-2xl mx-auto">
+    <div className="max-w-5xl mx-auto">
 
       {/* ── Header (largura total) ─────────────────────────────────────── */}
       <div className="flex justify-between items-start mb-4">
@@ -284,6 +284,12 @@ export default function Dashboard() {
               </p>
             )}
           </div>
+
+          {/* Botão START — ação principal */}
+          <Link href="/register-ride" className="pixel-btn-start mb-3" style={{ display: 'block' }}>
+            <div style={{ fontSize: '7px', marginBottom: '6px', letterSpacing: '3px', opacity: 0.8 }}>▶ PRESS START ◀</div>
+            <div style={{ fontSize: '12px' }}>REGISTRAR PEDAL</div>
+          </Link>
 
           {/* Stats strip */}
           <div className="grid grid-cols-4 gap-1 mb-3">
@@ -339,12 +345,6 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Botão START */}
-          <Link href="/register-ride" className="pixel-btn-start mb-3" style={{ display: 'block' }}>
-            <div style={{ fontSize: '8px', marginBottom: '4px', letterSpacing: '2px' }}>▶ PRESS START</div>
-            <div style={{ fontSize: '10px' }}>REGISTRAR PEDAL</div>
-          </Link>
-
           {/* Grupos */}
           <Link href="/groups" className="pixel-btn pixel-btn-purple text-xs py-3 mb-3" style={{ display: 'block' }}>
             ⚔ VER GRUPOS E DESAFIOS
@@ -371,28 +371,6 @@ export default function Dashboard() {
             ))}
           </div>
 
-          {/* Temporada */}
-          <div className="pixel-box-purple mb-3 p-3">
-            <div className="flex justify-between items-center mb-2">
-              <span style={{ color: '#9b59b6', fontSize: '8px', fontFamily: 'inherit' }}>SEASON 01</span>
-              <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
-                {diasRestantes}D RESTANTES
-              </span>
-            </div>
-            <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginBottom: '6px' }}>
-              TOMB SEASON — META: {META_SEASON_XP} XP
-            </p>
-            <div className="xp-bar-container" style={{ height: '12px', position: 'relative', borderColor: '#9b59b6' }}>
-              <div className="season-bar-fill" style={{ width: `${progressoSeason}%` }} />
-              <span style={{
-                position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
-                justifyContent: 'center', fontSize: '5px', fontFamily: 'inherit', color: '#fff',
-              }}>
-                {perfil.xp}/{META_SEASON_XP}
-              </span>
-            </div>
-          </div>
-
           {/* Badges */}
           <div className="pixel-box mb-3">
             <div className="flex items-center justify-between px-3 pt-2 pb-2">
@@ -413,6 +391,28 @@ export default function Dashboard() {
                   </span>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Temporada */}
+          <div className="pixel-box-purple mb-3 p-3">
+            <div className="flex justify-between items-center mb-2">
+              <span style={{ color: '#9b59b6', fontSize: '8px', fontFamily: 'inherit' }}>SEASON 01</span>
+              <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
+                {diasRestantes}D RESTANTES
+              </span>
+            </div>
+            <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginBottom: '6px' }}>
+              TOMB SEASON — META: {META_SEASON_XP} XP
+            </p>
+            <div className="xp-bar-container" style={{ height: '12px', position: 'relative', borderColor: '#9b59b6' }}>
+              <div className="season-bar-fill" style={{ width: `${progressoSeason}%` }} />
+              <span style={{
+                position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
+                justifyContent: 'center', fontSize: '5px', fontFamily: 'inherit', color: '#fff',
+              }}>
+                {perfil.xp}/{META_SEASON_XP}
+              </span>
             </div>
           </div>
 
