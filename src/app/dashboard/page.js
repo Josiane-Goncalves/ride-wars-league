@@ -12,6 +12,7 @@ import ToastContainer, { useToasts } from '@/components/Toast'
 import { getMensagemById } from '@/lib/taunts'
 import Avatar, { AvatarPicker } from '@/components/Avatar'
 import Onboarding from '@/components/Onboarding'
+import TauntAlert from '@/components/TauntAlert'
 
 export default function Dashboard() {
   const [perfil, setPerfil]               = useState(null)
@@ -32,6 +33,7 @@ export default function Dashboard() {
   const { toasts, addToast }                  = useToasts()
 
   const [mostrarOnboarding, setMostrarOnboarding] = useState(false)
+  const [mostrarAlertaTaunt, setMostrarAlertaTaunt] = useState(false)
 
   // Estado do formulário de primeiro acesso
   const [configurandoPerfil, setConfigurandoPerfil] = useState(false)
@@ -125,7 +127,7 @@ export default function Dashboard() {
       supabase.from('mission_completions')
         .select('mission_id').eq('user_id', userId).eq('mission_date', hoje),
       supabase.from('taunts')
-        .select('id, message_key, seen, from_user_id, profiles!taunts_from_user_id_fkey(nickname)')
+        .select('id, message_key, seen, from_user_id, group_id, profiles!taunts_from_user_id_fkey(nickname)')
         .eq('to_user_id', userId).order('created_at', { ascending: false }).limit(5),
     ])
 
@@ -189,6 +191,11 @@ export default function Dashboard() {
 
     if (typeof window !== 'undefined' && !localStorage.getItem('rwl_onboarding_done')) {
       setMostrarOnboarding(true)
+    }
+
+    const tauntsNaoLidosData = (tauntRows || []).filter(t => !t.seen)
+    if (tauntsNaoLidosData.length > 0) {
+      setMostrarAlertaTaunt(true)
     }
 
     setPerfil(perfilData)
@@ -689,6 +696,13 @@ export default function Dashboard() {
     </div>{/* fim max-w-2xl */}
 
       <ToastContainer toasts={toasts} />
+
+      {mostrarAlertaTaunt && !mostrarOnboarding && (
+        <TauntAlert
+          taunts={tauntsRecebidos.filter(t => !t.seen)}
+          onClose={() => setMostrarAlertaTaunt(false)}
+        />
+      )}
 
       {mostrarOnboarding && (
         <Onboarding onClose={() => {
