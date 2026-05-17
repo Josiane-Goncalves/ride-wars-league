@@ -1,0 +1,47 @@
+const BOSSES = [
+  { id: 'pneu',    nome: 'PNEU FURADO',        emoji: '🔧', desc: '"Sempre na hora errada"',       hp: 50,  xp: 150 },
+  { id: 'corrente',nome: 'CORRENTE ENFERRUJADA',emoji: '⛓',  desc: '"Ranger até a derrota"',        hp: 60,  xp: 180 },
+  { id: 'vaca',    nome: 'A VACA DA ESTRADA',   emoji: '🐄', desc: '"Para não parar na cidade"',    hp: 70,  xp: 200 },
+  { id: 'cachorro',nome: 'O CACHORRO FEROZ',    emoji: '🐕', desc: '"Late mas pedala mais rápido"', hp: 65,  xp: 200 },
+  { id: 'calor',   nome: 'O CALOR ABSURDO',     emoji: '☀️', desc: '"40°C e subindo"',              hp: 75,  xp: 220 },
+  { id: 'subida',  nome: 'A SUBIDA SEM FIM',    emoji: '⛰',  desc: '"Não tem topo"',               hp: 100, xp: 300 },
+  { id: 'chuva',   nome: 'CHUVA DE GRANIZO',    emoji: '🌧', desc: '"Quem pedala na chuva é lenda"',hp: 60,  xp: 180 },
+  { id: 'barro',   nome: 'O BARRO PESADO',      emoji: '💧', desc: '"Trail depois da chuva"',       hp: 55,  xp: 160 },
+  { id: 'vento',   nome: 'O VENTO CONTRA',      emoji: '💨', desc: '"Invisível. Cruel. Implacável"',hp: 80,  xp: 240 },
+  { id: 'lama',    nome: 'REI DA LAMA',         emoji: '🏔', desc: '"Você vai sujar tudo"',         hp: 90,  xp: 270 },
+]
+
+// Retorna a chave ISO da semana atual: ex "2026-W21"
+export function getWeekKey(date = new Date()) {
+  const d = new Date(date)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7))
+  const week1 = new Date(d.getFullYear(), 0, 4)
+  const weekNum = 1 + Math.round(((d - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7)
+  return `${d.getFullYear()}-W${String(weekNum).padStart(2, '0')}`
+}
+
+// Retorna o boss da semana atual (rotação por índice da semana)
+export function getBossAtual(date = new Date()) {
+  const key = getWeekKey(date)
+  const weekNum = parseInt(key.split('-W')[1], 10)
+  return BOSSES[weekNum % BOSSES.length]
+}
+
+// Retorna segundos até domingo 23:59:59
+export function getSegundosAteFimDaSemana(date = new Date()) {
+  const fim = new Date(date)
+  fim.setDate(fim.getDate() + (7 - fim.getDay()) % 7 || 7)
+  fim.setHours(23, 59, 59, 999)
+  return Math.max(0, Math.floor((fim - date) / 1000))
+}
+
+// Formata countdown: "3D 14H 22M"
+export function formatarCountdown(segundos) {
+  const d = Math.floor(segundos / 86400)
+  const h = Math.floor((segundos % 86400) / 3600)
+  const m = Math.floor((segundos % 3600) / 60)
+  if (d > 0) return `${d}D ${h}H ${m}M`
+  if (h > 0) return `${h}H ${m}M`
+  return `${m}M`
+}

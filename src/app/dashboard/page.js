@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { calcularNivel } from '@/lib/xp'
+import { getBossAtual, getSegundosAteFimDaSemana, formatarCountdown, getWeekKey } from '@/lib/bosses'
 import Avatar, { AvatarPicker } from '@/components/Avatar'
 
 export default function Dashboard() {
@@ -15,6 +16,8 @@ export default function Dashboard() {
   const [ranking, setRanking]             = useState([])
   const [rankingSemanal, setRankingSemanal] = useState([])
   const [carregando, setCarregando]       = useState(true)
+  const [bossDerotado, setBossDerrotado]  = useState(false)
+  const [countdown, setCountdown]         = useState('')
 
   // Estado do formulário de primeiro acesso
   const [configurandoPerfil, setConfigurandoPerfil] = useState(false)
@@ -30,11 +33,18 @@ export default function Dashboard() {
 
   useEffect(() => { carregar() }, [])
 
+  useEffect(() => {
+    function tick() { setCountdown(formatarCountdown(getSegundosAteFimDaSemana())) }
+    tick()
+    const id = setInterval(tick, 60000)
+    return () => clearInterval(id)
+  }, [])
+
   async function carregar() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/'); return }
 
-    const { data: perfilData } = await supabase
+    let { data: perfilData } = await supabase
       .from('profiles').select('*').eq('id', user.id).single()
 
     if (!perfilData) {
@@ -60,8 +70,10 @@ export default function Dashboard() {
     inicioMes.setDate(1)
     inicioMes.setHours(0, 0, 0, 0)
 
+    const weekKey = getWeekKey()
+
     const [
-      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }
+      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }, { data: bossRow }
     ] = await Promise.all([
       supabase.from('rides').select('km').eq('user_id', userId)
         .gte('ride_date', dataSemana),
@@ -73,10 +85,24 @@ export default function Dashboard() {
       supabase.from('rides')
         .select('user_id, km, profiles(id, nickname)')
         .gte('ride_date', dataSemana),
+      supabase.from('boss_defeats')
+        .select('id').eq('user_id', userId).eq('boss_week', weekKey).maybeSingle(),
     ])
 
+    const kmSemanaVal = (s || []).reduce((a, r) => a + Number(r.km), 0)
+    const boss = getBossAtual()
+
+    // Award XP ao derrotar o boss pela primeira vez nesta semana
+    if (!bossRow && kmSemanaVal >= boss.hp) {
+      await supabase.from('boss_defeats').insert({ user_id: userId, boss_week: weekKey, xp_earned: boss.xp })
+      await supabase.from('profiles').update({ xp: (perfilData.xp || 0) + boss.xp }).eq('id', userId)
+      perfilData = { ...perfilData, xp: (perfilData.xp || 0) + boss.xp }
+    }
+
+    setBossDerrotado(!!(bossRow || kmSemanaVal >= boss.hp))
+
     setPerfil(perfilData)
-    setKmSemana(((s || []).reduce((a, r) => a + Number(r.km), 0)).toFixed(1))
+    setKmSemana(kmSemanaVal.toFixed(1))
     setKmMes(((m || []).reduce((a, r) => a + Number(r.km), 0)).toFixed(1))
     setKmTotal((todos || []).reduce((a, r) => a + Number(r.km), 0))
     setRanking(rank || [])
@@ -197,6 +223,8 @@ export default function Dashboard() {
   // ─── Dashboard HUD ────────────────────────────────────────────────────────
   if (!perfil) return null
   const nivel       = calcularNivel(perfil.xp)
+  const boss        = getBossAtual()
+  const hpPercent   = Math.min(Math.round((Number(kmSemana) / boss.hp) * 100), 100)
   const hoje        = new Date().toISOString().split('T')[0]
   const pedalouHoje = perfil.last_ride_date === hoje
   const META_SEMANAL = 50
@@ -257,6 +285,54 @@ export default function Dashboard() {
 
         {/* ════ COLUNA ESQUERDA ════════════════════════════════════════ */}
         <div>
+
+          {/* Boss Semanal */}
+          <div className={bossDerotado ? 'pixel-box-gold mb-3 p-3' : 'pixel-box mb-3 p-3'}
+               style={bossDerotado ? { borderColor: '#f0c030' } : { borderColor: '#e74c3c' }}>
+            <div className="flex justify-between items-center mb-2">
+              <span style={{ color: bossDerotado ? '#f0c030' : '#e74c3c', fontSize: '7px', fontFamily: 'inherit' }}>
+                {bossDerotado ? '✓ BOSS DERROTADO!' : '⚔ BOSS DA SEMANA'}
+              </span>
+              {!bossDerotado && (
+                <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>⏱ {countdown}</span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 mb-3">
+              <span style={{ fontSize: '32px', lineHeight: 1 }}>{boss.emoji}</span>
+              <div>
+                <p style={{ color: '#fff', fontSize: '8px', fontFamily: 'inherit', marginBottom: '3px' }}>{boss.nome}</p>
+                <p style={{ color: '#444', fontSize: '6px', fontFamily: 'inherit' }}>{boss.desc}</p>
+              </div>
+            </div>
+
+            {/* HP bar */}
+            <div className="flex items-center gap-2 mb-1">
+              <span style={{ color: '#e74c3c', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>HP</span>
+              <div style={{ flex: 1, background: '#0f0f0f', border: `2px solid ${bossDerotado ? '#f0c030' : '#e74c3c'}`, height: '12px', position: 'relative' }}>
+                <div style={{
+                  width: `${hpPercent}%`,
+                  height: '100%',
+                  background: bossDerotado
+                    ? 'linear-gradient(90deg, #f0c030, #ffee88)'
+                    : 'linear-gradient(90deg, #cc0000, #ff4444)',
+                  transition: 'width 0.8s ease',
+                }} />
+              </div>
+              <span style={{ color: bossDerotado ? '#f0c030' : '#00ff41', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                {Number(kmSemana).toFixed(0)}/{boss.hp}km
+              </span>
+            </div>
+
+            <div className="flex justify-between items-center mt-2">
+              <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
+                RECOMPENSA: +{boss.xp} XP
+              </span>
+              {bossDerotado && (
+                <span style={{ color: '#f0c030', fontSize: '6px', fontFamily: 'inherit' }}>+{boss.xp} XP GANHOS!</span>
+              )}
+            </div>
+          </div>
 
           {/* XP HUD */}
           <div className="pixel-box-gold p-3 mb-3">
