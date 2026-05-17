@@ -8,6 +8,8 @@ import { calcularNivel } from '@/lib/xp'
 import { getBossAtual, getSegundosAteFimDaSemana, getSegundosAteMeioNoite, formatarCountdown, getWeekKey } from '@/lib/bosses'
 import { getMissoesDodia } from '@/lib/missions'
 import { calcularBadges } from '@/lib/badges'
+import ToastContainer, { useToasts } from '@/components/Toast'
+import { getMensagemById } from '@/lib/taunts'
 import Avatar, { AvatarPicker } from '@/components/Avatar'
 
 export default function Dashboard() {
@@ -24,6 +26,9 @@ export default function Dashboard() {
   const [maxKmHoje, setMaxKmHoje]           = useState(0)
   const [pedaisSemana, setPedaisSemana]     = useState(0)
   const [streakCountdown, setStreakCountdown] = useState('')
+  const [tauntsNaoLidos, setTauntsNaoLidos]   = useState(0)
+  const [tauntsRecebidos, setTauntsRecebidos] = useState([])
+  const { toasts, addToast }                  = useToasts()
 
   // Estado do formulário de primeiro acesso
   const [configurandoPerfil, setConfigurandoPerfil] = useState(false)
@@ -84,7 +89,7 @@ export default function Dashboard() {
     const hoje = new Date().toISOString().split('T')[0]
 
     const [
-      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }, { data: bossRow }, { data: missaoRows }
+      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }, { data: bossRow }, { data: missaoRows }, { data: tauntRows }
     ] = await Promise.all([
       supabase.from('rides').select('km, ride_date').eq('user_id', userId)
         .gte('ride_date', dataSemana),
@@ -100,6 +105,9 @@ export default function Dashboard() {
         .select('id').eq('user_id', userId).eq('boss_week', weekKey).maybeSingle(),
       supabase.from('mission_completions')
         .select('mission_id').eq('user_id', userId).eq('mission_date', hoje),
+      supabase.from('taunts')
+        .select('id, message_key, seen, from_user_id, profiles!taunts_from_user_id_fkey(nickname)')
+        .eq('to_user_id', userId).order('created_at', { ascending: false }).limit(5),
     ])
 
     const kmSemanaVal  = (s || []).reduce((a, r) => a + Number(r.km), 0)
@@ -144,6 +152,21 @@ export default function Dashboard() {
     setMaxKmHoje(maxKmHojeVal)
     setPedaisSemana(pedaisSemVal)
     setMissoesCompletas(completadasJa)
+    setTauntsRecebidos(tauntRows || [])
+    setTauntsNaoLidos((tauntRows || []).filter(t => !t.seen).length)
+
+    // Toasts para conquistas recém-creditadas
+    const toastFila = []
+    if (!bossRow && kmSemanaVal >= boss.hp)
+      toastFila.push({ m: `⚔ BOSS DERROTADO! +${boss.xp} XP`, t: 'boss' })
+    novasCompletas.forEach(mc =>
+      toastFila.push({ m: `✓ ${mc.texto} +${mc.xp} XP`, t: 'missao' })
+    )
+    if (toastFila.length > 0) {
+      toastFila.forEach(({ m: msg, t: tipo }, i) => {
+        setTimeout(() => addToast(msg, tipo), i * 600)
+      })
+    }
 
     setPerfil(perfilData)
     setKmSemana(kmSemanaVal.toFixed(1))
@@ -272,7 +295,7 @@ export default function Dashboard() {
   const hoje        = new Date().toISOString().split('T')[0]
   const ontem       = new Date(Date.now() - 86400000).toISOString().split('T')[0]
   const pedalouHoje = perfil.last_ride_date === hoje
-  const META_SEMANAL = 50
+  const META_SEMANAL = perfil.weekly_goal || 50
   const streakEmRisco = perfil.streak_days >= 2 && !pedalouHoje && perfil.last_ride_date === ontem
 
   const missoesHoje    = getMissoesDodia(hoje)
@@ -486,6 +509,35 @@ export default function Dashboard() {
         {/* ════ COLUNA DIREITA ════════════════════════════════════════ */}
         <div>
 
+          {/* Provocações recebidas */}
+          {tauntsRecebidos.length > 0 && (
+            <div className="pixel-box mb-3" style={{ borderColor: tauntsNaoLidos > 0 ? '#00ff41' : '#333' }}>
+              <div className="flex items-center justify-between px-3 pt-2 pb-1">
+                <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>
+                  ⚔ PROVOCAÇÕES
+                  {tauntsNaoLidos > 0 && (
+                    <span style={{ color: '#e74c3c', marginLeft: '6px', fontSize: '6px' }}>
+                      {tauntsNaoLidos} NOVA{tauntsNaoLidos > 1 ? 'S' : ''}
+                    </span>
+                  )}
+                </span>
+              </div>
+              {tauntsRecebidos.map(t => (
+                <div key={t.id} className="feed-item" style={{ opacity: t.seen ? 0.5 : 1 }}>
+                  <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>⚔</span>
+                  <div style={{ flex: 1 }}>
+                    <p style={{ color: '#555', fontSize: '5px', fontFamily: 'inherit' }}>
+                      {t.profiles?.nickname || '???'}
+                    </p>
+                    <p style={{ color: t.seen ? '#444' : '#00ff41', fontSize: '6px', fontFamily: 'inherit', marginTop: '2px' }}>
+                      {getMensagemById(t.message_key).texto}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Feed de Atividade */}
           <div className="pixel-box mb-3">
             <div className="flex items-center justify-between px-3 pt-2 pb-1">
@@ -567,9 +619,10 @@ export default function Dashboard() {
                   return (
                     <div key={jogador.id} className="mission-row" style={éVocê ? { background: '#0f1f0f' } : {}}>
                       <span style={{ fontSize: '12px', width: '20px' }}>{medalhas[i] || `${i+1}.`}</span>
-                      <span style={{ color: éVocê ? '#00ff41' : '#aaa', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
-                        {jogador.nickname}{éVocê ? ' ◀' : ''}
-                      </span>
+                      {éVocê
+                        ? <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>{jogador.nickname} ◀</span>
+                        : <Link href={`/profile/${jogador.id}`} style={{ color: '#aaa', fontSize: '7px', fontFamily: 'inherit', flex: 1, textDecoration: 'none' }}>{jogador.nickname}</Link>
+                      }
                       <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>
                         {Number(jogador.km).toFixed(1)}km
                       </span>
@@ -593,9 +646,10 @@ export default function Dashboard() {
                   return (
                     <div key={jogador.id} className="mission-row" style={éVocê ? { background: '#0f1f0f' } : {}}>
                       <span style={{ fontSize: '12px', width: '20px' }}>{medalhas[i] || `${i+1}.`}</span>
-                      <span style={{ color: éVocê ? '#00ff41' : '#aaa', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
-                        {jogador.nickname}{éVocê ? ' ◀' : ''}
-                      </span>
+                      {éVocê
+                        ? <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>{jogador.nickname} ◀</span>
+                        : <Link href={`/profile/${jogador.id}`} style={{ color: '#aaa', fontSize: '7px', fontFamily: 'inherit', flex: 1, textDecoration: 'none' }}>{jogador.nickname}</Link>
+                      }
                       <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
                         {jogador.xp} XP
                       </span>
@@ -610,6 +664,8 @@ export default function Dashboard() {
 
       </div>{/* fim grid 2-col */}
     </div>{/* fim max-w-2xl */}
+
+      <ToastContainer toasts={toasts} />
 
       {/* ── Nav inferior ───────────────────────────────────────────────── */}
       <nav className="fixed bottom-0 left-0 right-0 flex" style={{ background: '#16213e', borderTop: '3px solid #00ff41' }}>

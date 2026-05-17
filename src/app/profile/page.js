@@ -21,6 +21,7 @@ export default function Profile() {
   const [bikeName, setBikeName]         = useState('')
   const [avatarId, setAvatarId]         = useState('corvo')
   const [avatarGenero, setAvatarGenero] = useState('female')
+  const [weeklyGoal, setWeeklyGoal]     = useState(50)
   const [salvando, setSalvando]         = useState(false)
   const [erro, setErro]                 = useState('')
   const [sucesso, setSucesso]           = useState(false)
@@ -47,6 +48,7 @@ export default function Profile() {
     setBikeName(p.bike_name || '')
     setAvatarId(p.avatar_id || 'corvo')
     setAvatarGenero(p.avatar_gender || 'female')
+    setWeeklyGoal(p.weekly_goal || 50)
 
     const km = (rides || []).reduce((a, r) => a + Number(r.km), 0)
     setKmTotal(km)
@@ -74,6 +76,7 @@ export default function Profile() {
       bike_name:     bikeName.trim(),
       avatar_id:     avatarId,
       avatar_gender: avatarGenero,
+      weekly_goal:   Number(weeklyGoal) || 50,
     }).eq('id', user.id)
 
     if (error) {
@@ -214,6 +217,15 @@ export default function Profile() {
               <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>APELIDO</label>
               <input type="text" value={apelido} onChange={e => setApelido(e.target.value)}
                 required maxLength={20} className="pixel-input" />
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>META SEMANAL (KM)</label>
+              <input type="number" value={weeklyGoal} onChange={e => setWeeklyGoal(e.target.value)}
+                min="10" max="1000" step="5" className="pixel-input" placeholder="50" />
+              <p style={{ color: '#444', fontSize: '6px', fontFamily: 'inherit', marginTop: '4px' }}>
+                QUANTOS KM VOCÊ QUER PEDALAR POR SEMANA?
+              </p>
             </div>
 
             <div className="mb-4">

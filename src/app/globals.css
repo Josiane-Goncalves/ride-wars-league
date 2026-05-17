@@ -261,6 +261,12 @@ body {
   50%       { box-shadow: 2px 2px 0px #664400, 0 0 12px #f0c030; }
 }
 
+/* Toast notification */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
 /* Pulso neon vermelho — banner de streak em risco */
 @keyframes neon-pulse-red {
   0%, 100% { box-shadow: 4px 4px 0px #550000, 0 0 8px #e74c3c; }

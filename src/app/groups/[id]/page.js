@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase'
 import { calcularNivel } from '@/lib/xp'
+import { MENSAGENS_PROVOCACAO } from '@/lib/taunts'
 import Avatar from '@/components/Avatar'
 
 export default function GroupDetail() {
@@ -23,9 +24,11 @@ export default function GroupDetail() {
   const [dataFim, setDataFim]              = useState('')
   const [salvandoDesafio, setSalvandoDesafio] = useState(false)
 
-  const [copiado, setCopiado]   = useState(false)
-  const [erro, setErro]         = useState('')
-  const [sucesso, setSucesso]   = useState('')
+  const [copiado, setCopiado]           = useState(false)
+  const [erro, setErro]                 = useState('')
+  const [sucesso, setSucesso]           = useState('')
+  const [provocandoMembro, setProvocandoMembro] = useState(null) // {id, nickname}
+  const [enviandoTaunt, setEnviandoTaunt]       = useState(false)
 
   const supabase = createClient()
   const router   = useRouter()
@@ -123,6 +126,22 @@ export default function GroupDetail() {
     await carregar()
   }
 
+  async function enviarProvocacao(messageKey) {
+    if (!provocandoMembro || enviandoTaunt) return
+    setEnviandoTaunt(true)
+    const { data: { user } } = await supabase.auth.getUser()
+    await supabase.from('taunts').insert({
+      from_user_id: user.id,
+      to_user_id:   provocandoMembro.id,
+      group_id:     id,
+      message_key:  messageKey,
+    })
+    setProvocandoMembro(null)
+    setEnviandoTaunt(false)
+    setSucesso(`PROVOCAÇÃO ENVIADA PARA ${provocandoMembro.nickname.toUpperCase()}!`)
+    setTimeout(() => setSucesso(''), 3000)
+  }
+
   if (carregando) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -191,13 +210,51 @@ export default function GroupDetail() {
                   LVL {nivel.nivel} · {membro.streak_days}🔥
                 </p>
               </div>
-              <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
-                {membro.xp} XP
-              </span>
+              <div className="flex items-center gap-2">
+                <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
+                  {membro.xp} XP
+                </span>
+                {!éVocê && (
+                  <button
+                    onClick={() => setProvocandoMembro({ id: membro.id, nickname: membro.nickname })}
+                    style={{ background: 'transparent', border: '1px solid #333', color: '#555',
+                      fontSize: '6px', fontFamily: 'inherit', padding: '2px 5px', cursor: 'pointer' }}
+                  >⚔</button>
+                )}
+              </div>
             </div>
           )
         })}
       </div>
+
+      {/* Modal de provocação */}
+      {provocandoMembro && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1000, padding: '16px',
+        }}>
+          <div className="pixel-box p-4 w-full max-w-xs">
+            <p style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit', marginBottom: '4px' }}>
+              ⚔ PROVOCAR
+            </p>
+            <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginBottom: '12px' }}>
+              → {provocandoMembro.nickname.toUpperCase()}
+            </p>
+            <div className="flex flex-col gap-2">
+              {MENSAGENS_PROVOCACAO.map(msg => (
+                <button key={msg.id} onClick={() => enviarProvocacao(msg.id)} disabled={enviandoTaunt}
+                  style={{ background: '#0f0f0f', border: '2px solid #333', color: '#00ff41',
+                    fontSize: '6px', fontFamily: 'inherit', padding: '8px', textAlign: 'left', cursor: 'pointer' }}>
+                  {msg.texto}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setProvocandoMembro(null)}
+              className="pixel-btn pixel-btn-red text-xs py-2 mt-3 w-full">CANCELAR</button>
+          </div>
+        </div>
+      )}
 
       {/* Botão criar desafio */}
       {!criandoDesafio && (
