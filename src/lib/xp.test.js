@@ -33,34 +33,34 @@ describe('calcularNivel', () => {
     expect(r.titulo).toBe('Iniciante')
   })
 
-  it('500 XP = nível 2 Amador', () => {
-    const r = calcularNivel(500)
+  it('3000 XP = nível 2 Amador', () => {
+    const r = calcularNivel(3000)
     expect(r.nivel).toBe(2)
     expect(r.titulo).toBe('Amador')
   })
 
-  it('9000 XP = nível 6 Lenda (máximo)', () => {
-    const r = calcularNivel(9000)
+  it('150000 XP = nível 6 Lenda (máximo)', () => {
+    const r = calcularNivel(150000)
     expect(r.nivel).toBe(6)
     expect(r.titulo).toBe('Lenda')
   })
 
   it('nível máximo tem progresso 100 e xpParaProximo 0', () => {
-    const r = calcularNivel(99999)
+    const r = calcularNivel(999999)
     expect(r.progresso).toBe(100)
     expect(r.xpParaProximo).toBe(0)
   })
 
   it('progresso dentro do nível é calculado corretamente', () => {
-    // nível 1: 0–500 XP → 250 XP = 50%
-    const r = calcularNivel(250)
+    // nível 1: 0–3000 XP → 1500 XP = 50%
+    const r = calcularNivel(1500)
     expect(r.nivel).toBe(1)
     expect(r.progresso).toBe(50)
   })
 
   it('xpParaProximo é a diferença para o próximo nível', () => {
-    const r = calcularNivel(250)
-    expect(r.xpParaProximo).toBe(250)
+    const r = calcularNivel(1500)
+    expect(r.xpParaProximo).toBe(1500)
   })
 
   it('xpTotal é preservado no retorno', () => {

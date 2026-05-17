@@ -254,7 +254,7 @@ export default function Dashboard() {
   // Temporada
   const FIM_SEASON      = new Date('2026-06-30')
   const diasRestantes   = Math.max(0, Math.ceil((FIM_SEASON - new Date()) / 86400000))
-  const META_SEASON_XP  = 2000
+  const META_SEASON_XP  = 30000
   const progressoSeason = Math.min(Math.round((perfil.xp / META_SEASON_XP) * 100), 100)
 
   const medalhas = ['🥇', '🥈', '🥉', '4.', '5.']

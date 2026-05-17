@@ -1,10 +1,10 @@
 const NIVEIS = [
-  { nivel: 1, xpNecessario: 0,    titulo: 'Iniciante' },
-  { nivel: 2, xpNecessario: 500,  titulo: 'Amador'    },
-  { nivel: 3, xpNecessario: 1500, titulo: 'Veterano'  },
-  { nivel: 4, xpNecessario: 3000, titulo: 'Expert'    },
-  { nivel: 5, xpNecessario: 5500, titulo: 'Elite'     },
-  { nivel: 6, xpNecessario: 9000, titulo: 'Lenda'     },
+  { nivel: 1, xpNecessario: 0,       titulo: 'Iniciante' },
+  { nivel: 2, xpNecessario: 3000,    titulo: 'Amador'    },
+  { nivel: 3, xpNecessario: 12000,   titulo: 'Veterano'  },
+  { nivel: 4, xpNecessario: 30000,   titulo: 'Expert'    },
+  { nivel: 5, xpNecessario: 75000,   titulo: 'Elite'     },
+  { nivel: 6, xpNecessario: 150000,  titulo: 'Lenda'     },
 ]
 
 // 1 km = 10 XP base; streak aumenta o multiplicador
