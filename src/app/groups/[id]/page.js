@@ -1,0 +1,345 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter, useParams } from 'next/navigation'
+import Link from 'next/link'
+import { createClient } from '@/lib/supabase'
+import { calcularNivel } from '@/lib/xp'
+import Avatar from '@/components/Avatar'
+
+export default function GroupDetail() {
+  const { id }                    = useParams()
+  const [perfil, setPerfil]       = useState(null)
+  const [grupo, setGrupo]         = useState(null)
+  const [membros, setMembros]     = useState([])
+  const [desafios, setDesafios]   = useState([])
+  const [carregando, setCarregando] = useState(true)
+
+  // Criar desafio
+  const [criandoDesafio, setCriandoDesafio] = useState(false)
+  const [tituloDesafio, setTituloDesafio]   = useState('')
+  const [metaKm, setMetaKm]               = useState('')
+  const [dataInicio, setDataInicio]        = useState(() => new Date().toISOString().split('T')[0])
+  const [dataFim, setDataFim]              = useState('')
+  const [salvandoDesafio, setSalvandoDesafio] = useState(false)
+
+  const [copiado, setCopiado]   = useState(false)
+  const [erro, setErro]         = useState('')
+  const [sucesso, setSucesso]   = useState('')
+
+  const supabase = createClient()
+  const router   = useRouter()
+
+  useEffect(() => { carregar() }, [id])
+
+  async function carregar() {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { router.push('/'); return }
+
+    const [{ data: p }, { data: g }] = await Promise.all([
+      supabase.from('profiles').select('*').eq('id', user.id).single(),
+      supabase.from('groups').select('*').eq('id', id).single(),
+    ])
+
+    if (!p || !g) { router.push('/groups'); return }
+    setPerfil(p)
+    setGrupo(g)
+
+    // Membros com perfil
+    const { data: membrosData } = await supabase
+      .from('group_members')
+      .select('user_id, profiles(id, nickname, xp, streak_days, avatar_id)')
+      .eq('group_id', id)
+
+    const listaMembros = (membrosData || [])
+      .map(m => m.profiles)
+      .filter(Boolean)
+      .sort((a, b) => b.xp - a.xp)
+
+    setMembros(listaMembros)
+
+    // Desafios do grupo com participantes
+    const { data: desafiosData } = await supabase
+      .from('challenges')
+      .select('*, challenge_participants(user_id, total_value, profiles(nickname))')
+      .eq('group_id', id)
+      .order('created_at', { ascending: false })
+
+    setDesafios(desafiosData || [])
+    setCarregando(false)
+  }
+
+  async function copiarCodigo() {
+    if (grupo?.invite_code) {
+      await navigator.clipboard.writeText(grupo.invite_code)
+      setCopiado(true)
+      setTimeout(() => setCopiado(false), 2000)
+    }
+  }
+
+  async function criarDesafio(e) {
+    e.preventDefault()
+    setSalvandoDesafio(true)
+    setErro('')
+
+    if (!tituloDesafio.trim() || !metaKm || !dataFim) {
+      setErro('Preencha todos os campos obrigatórios.')
+      setSalvandoDesafio(false)
+      return
+    }
+
+    const { data: { user } } = await supabase.auth.getUser()
+
+    const { data: novoDesafio, error } = await supabase.from('challenges').insert({
+      group_id:     id,
+      title:        tituloDesafio.trim(),
+      type:         'volume',
+      start_date:   dataInicio,
+      end_date:     dataFim,
+      target_value: Number(metaKm),
+      created_by:   user.id,
+    }).select().single()
+
+    if (error || !novoDesafio) {
+      setErro('Erro ao criar desafio.')
+      setSalvandoDesafio(false)
+      return
+    }
+
+    // Inscreve todos os membros automaticamente
+    const inserts = membros.map(m => ({
+      challenge_id: novoDesafio.id,
+      user_id:      m.id,
+      total_value:  0,
+    }))
+    await supabase.from('challenge_participants').insert(inserts)
+
+    setSucesso('DESAFIO CRIADO!')
+    setTituloDesafio('')
+    setMetaKm('')
+    setDataFim('')
+    setCriandoDesafio(false)
+    setSalvandoDesafio(false)
+    await carregar()
+  }
+
+  if (carregando) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-xs blink" style={{ color: '#00ff41' }}>CARREGANDO...</p>
+      </div>
+    )
+  }
+
+  const hoje = new Date().toISOString().split('T')[0]
+  const desafiosAtivos    = desafios.filter(d => d.end_date >= hoje)
+  const desafiosEncerrados = desafios.filter(d => d.end_date < hoje)
+  const medalhas = ['🥇', '🥈', '🥉']
+
+  return (
+    <div className="min-h-screen pb-20 p-3">
+    <div className="max-w-sm mx-auto">
+
+      {/* Header */}
+      <div className="flex items-center gap-3 mb-4">
+        <Link href="/groups" className="pixel-btn pixel-btn-red px-2 py-1" style={{ fontSize: '7px' }}>←</Link>
+        <div className="flex-1">
+          <p style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit' }}>GRUPO</p>
+          <h1 className="text-xs mt-1" style={{ color: '#00ff41' }}>{grupo.name.toUpperCase()}</h1>
+        </div>
+      </div>
+
+      {/* Código de convite */}
+      <div className="pixel-box-gold p-3 mb-3 flex justify-between items-center">
+        <div>
+          <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginBottom: '4px' }}>CÓDIGO DE CONVITE</p>
+          <p style={{ color: '#f0c030', fontSize: '14px', fontFamily: 'inherit', letterSpacing: '4px' }}>
+            {grupo.invite_code}
+          </p>
+        </div>
+        <button onClick={copiarCodigo} className="pixel-btn text-xs px-3 py-2" style={{ fontSize: '7px' }}>
+          {copiado ? '✓ COPIADO!' : 'COPIAR'}
+        </button>
+      </div>
+
+      {/* Feedbacks */}
+      {erro && (
+        <p className="text-xs mb-3 p-2" style={{ color: '#e74c3c', border: '2px solid #e74c3c' }}>✗ {erro}</p>
+      )}
+      {sucesso && (
+        <p className="text-xs mb-3 p-2" style={{ color: '#00ff41', border: '2px solid #00ff41' }}>✓ {sucesso}</p>
+      )}
+
+      {/* Ranking dos membros */}
+      <div className="pixel-box mb-3">
+        <div className="flex items-center justify-between px-3 pt-2 pb-1">
+          <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ RANKING DO GRUPO</span>
+          <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>{membros.length} MEMBROS</span>
+        </div>
+        {membros.map((membro, i) => {
+          const éVocê = membro.id === perfil.id
+          const nivel = calcularNivel(membro.xp)
+          return (
+            <div key={membro.id} className="mission-row" style={éVocê ? { background: '#0f1f0f' } : {}}>
+              <span style={{ fontSize: '12px', width: '24px' }}>{medalhas[i] || `${i+1}.`}</span>
+              <Avatar avatarId={membro.avatar_id || 'corvo'} size={0.5} />
+              <div style={{ flex: 1, marginLeft: '4px' }}>
+                <p style={{ color: éVocê ? '#00ff41' : '#aaa', fontSize: '7px', fontFamily: 'inherit' }}>
+                  {membro.nickname}{éVocê ? ' ◀' : ''}
+                </p>
+                <p style={{ color: '#555', fontSize: '5px', fontFamily: 'inherit', marginTop: '2px' }}>
+                  LVL {nivel.nivel} · {membro.streak_days}🔥
+                </p>
+              </div>
+              <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
+                {membro.xp} XP
+              </span>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Botão criar desafio */}
+      {!criandoDesafio && (
+        <button
+          onClick={() => { setCriandoDesafio(true); setErro(''); setSucesso('') }}
+          className="pixel-btn pixel-btn-purple text-xs py-3 w-full mb-3"
+        >
+          ⚔ CRIAR DESAFIO
+        </button>
+      )}
+
+      {/* Formulário: criar desafio */}
+      {criandoDesafio && (
+        <form onSubmit={criarDesafio} className="pixel-box-purple p-3 mb-3 flex flex-col gap-3">
+          <p style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit' }}>▸ NOVO DESAFIO</p>
+
+          <div>
+            <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>NOME DO DESAFIO</label>
+            <input type="text" value={tituloDesafio} onChange={e => setTituloDesafio(e.target.value)}
+              required maxLength={40} className="pixel-input" placeholder="Desafio Semanal" />
+          </div>
+
+          <div>
+            <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>META (KM)</label>
+            <input type="number" value={metaKm} onChange={e => setMetaKm(e.target.value)}
+              required min="1" max="9999" step="0.1" className="pixel-input" placeholder="100" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>INÍCIO</label>
+              <input type="date" value={dataInicio} onChange={e => setDataInicio(e.target.value)}
+                required className="pixel-input" style={{ colorScheme: 'dark' }} />
+            </div>
+            <div>
+              <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>FIM</label>
+              <input type="date" value={dataFim} onChange={e => setDataFim(e.target.value)}
+                required className="pixel-input" style={{ colorScheme: 'dark' }} />
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <button type="button" onClick={() => setCriandoDesafio(false)}
+              className="pixel-btn pixel-btn-red flex-1 text-xs py-2">CANCELAR</button>
+            <button type="submit" disabled={salvandoDesafio}
+              className="pixel-btn flex-1 text-xs py-2">
+              {salvandoDesafio ? 'CRIANDO...' : 'CRIAR'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Desafios ativos */}
+      {desafiosAtivos.length > 0 && (
+        <div className="pixel-box mb-3">
+          <div className="px-3 pt-2 pb-1">
+            <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ DESAFIOS ATIVOS</span>
+          </div>
+          {desafiosAtivos.map(d => {
+            const total = (d.challenge_participants || []).reduce((a, p) => a + Number(p.total_value || 0), 0)
+            const progresso = Math.min((total / Number(d.target_value)) * 100, 100)
+            return (
+              <div key={d.id} className="mission-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+                <div className="flex justify-between w-full">
+                  <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>{d.title.toUpperCase()}</span>
+                  <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
+                    ATÉ {d.end_date}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 w-full">
+                  <div className="mini-bar-container" style={{ flex: 1 }}>
+                    <div className="mini-bar-fill-green" style={{ width: `${progresso}%` }} />
+                  </div>
+                  <span style={{ color: '#00ff41', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                    {total.toFixed(1)}/{d.target_value}km
+                  </span>
+                </div>
+                {/* Top 3 do desafio */}
+                {(d.challenge_participants || [])
+                  .sort((a, b) => Number(b.total_value) - Number(a.total_value))
+                  .slice(0, 3)
+                  .map((p, i) => (
+                    <div key={p.user_id} className="flex items-center gap-2">
+                      <span style={{ fontSize: '10px' }}>{medalhas[i] || `${i+1}.`}</span>
+                      <span style={{
+                        color: p.user_id === perfil.id ? '#00ff41' : '#aaa',
+                        fontSize: '6px', fontFamily: 'inherit'
+                      }}>
+                        {p.profiles?.nickname || '...'} — {Number(p.total_value).toFixed(1)}km
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Desafios encerrados */}
+      {desafiosEncerrados.length > 0 && (
+        <div className="pixel-box mb-3">
+          <div className="px-3 pt-2 pb-1">
+            <span style={{ color: '#555', fontSize: '7px', fontFamily: 'inherit' }}>▸ ENCERRADOS</span>
+          </div>
+          {desafiosEncerrados.slice(0, 3).map(d => {
+            const total = (d.challenge_participants || []).reduce((a, p) => a + Number(p.total_value || 0), 0)
+            return (
+              <div key={d.id} className="mission-row">
+                <span style={{ color: '#333', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
+                  {d.title.toUpperCase()}
+                </span>
+                <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
+                  {total.toFixed(1)}km
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {desafios.length === 0 && !criandoDesafio && (
+        <div className="pixel-box p-3 text-center">
+          <p style={{ color: '#333', fontSize: '7px', fontFamily: 'inherit' }}>SEM DESAFIOS AINDA</p>
+          <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginTop: '6px' }}>
+            CRIE O PRIMEIRO DESAFIO DO GRUPO!
+          </p>
+        </div>
+      )}
+
+    </div>{/* fim max-w-sm */}
+
+      <nav className="fixed bottom-0 left-0 right-0 flex" style={{ background: '#16213e', borderTop: '3px solid #00ff41' }}>
+        <Link href="/dashboard" className="flex-1 text-center py-3">
+          <span className="text-xs" style={{ color: '#555' }}>🏠 HOME</span>
+        </Link>
+        <Link href="/groups" className="flex-1 text-center py-3">
+          <span className="text-xs" style={{ color: '#00ff41' }}>⚔ GRUPOS</span>
+        </Link>
+        <Link href="/profile" className="flex-1 text-center py-3">
+          <span className="text-xs" style={{ color: '#555' }}>👤 PERFIL</span>
+        </Link>
+      </nav>
+    </div>
+  )
+}

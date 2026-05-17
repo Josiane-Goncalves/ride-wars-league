@@ -1,0 +1,497 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { createClient } from '@/lib/supabase'
+import { calcularNivel } from '@/lib/xp'
+import Avatar, { AvatarPicker } from '@/components/Avatar'
+
+export default function Dashboard() {
+  const [perfil, setPerfil]               = useState(null)
+  const [kmSemana, setKmSemana]           = useState(0)
+  const [kmMes, setKmMes]                 = useState(0)
+  const [kmTotal, setKmTotal]             = useState(0)
+  const [ranking, setRanking]             = useState([])
+  const [rankingSemanal, setRankingSemanal] = useState([])
+  const [carregando, setCarregando]       = useState(true)
+
+  // Estado do formulário de primeiro acesso
+  const [configurandoPerfil, setConfigurandoPerfil] = useState(false)
+  const [apelido, setApelido]           = useState('')
+  const [avatarGenero, setAvatarGenero] = useState('female')
+  const [avatarId, setAvatarId]         = useState('corvo')
+  const [bikeName, setBikeName]         = useState('')
+  const [erro, setErro]                 = useState('')
+  const [salvando, setSalvando]         = useState(false)
+
+  const supabase = createClient()
+  const router   = useRouter()
+
+  useEffect(() => { carregar() }, [])
+
+  async function carregar() {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) { router.push('/'); return }
+
+    const { data: perfilData } = await supabase
+      .from('profiles').select('*').eq('id', user.id).single()
+
+    if (!perfilData) {
+      const nickname = localStorage.getItem('rwl_pending_nickname') || ''
+      const avatar   = localStorage.getItem('rwl_pending_avatar')   || 'female'
+      setApelido(nickname)
+      setAvatarGenero(avatar)
+      setConfigurandoPerfil(true)
+      setCarregando(false)
+      return
+    }
+
+    await carregarStats(user.id, perfilData)
+  }
+
+  async function carregarStats(userId, perfilData) {
+    const inicioSemana = new Date()
+    inicioSemana.setDate(inicioSemana.getDate() - inicioSemana.getDay())
+    inicioSemana.setHours(0, 0, 0, 0)
+    const dataSemana = inicioSemana.toISOString().split('T')[0]
+
+    const inicioMes = new Date()
+    inicioMes.setDate(1)
+    inicioMes.setHours(0, 0, 0, 0)
+
+    const [
+      { data: s }, { data: m }, { data: rank }, { data: todos }, { data: semRaw }
+    ] = await Promise.all([
+      supabase.from('rides').select('km').eq('user_id', userId)
+        .gte('ride_date', dataSemana),
+      supabase.from('rides').select('km').eq('user_id', userId)
+        .gte('ride_date', inicioMes.toISOString().split('T')[0]),
+      supabase.from('profiles').select('id, nickname, xp')
+        .order('xp', { ascending: false }).limit(3),
+      supabase.from('rides').select('km').eq('user_id', userId),
+      supabase.from('rides')
+        .select('user_id, km, profiles(id, nickname)')
+        .gte('ride_date', dataSemana),
+    ])
+
+    setPerfil(perfilData)
+    setKmSemana(((s || []).reduce((a, r) => a + Number(r.km), 0)).toFixed(1))
+    setKmMes(((m || []).reduce((a, r) => a + Number(r.km), 0)).toFixed(1))
+    setKmTotal((todos || []).reduce((a, r) => a + Number(r.km), 0))
+    setRanking(rank || [])
+
+    // Agrega ranking semanal por user_id (pode retornar só o próprio se RLS restritivo)
+    const mapa = {}
+    for (const r of (semRaw || [])) {
+      const uid = r.user_id
+      if (!mapa[uid]) mapa[uid] = { id: uid, nickname: r.profiles?.nickname || '...', km: 0 }
+      mapa[uid].km += Number(r.km)
+    }
+    setRankingSemanal(Object.values(mapa).sort((a, b) => b.km - a.km).slice(0, 5))
+
+    setCarregando(false)
+  }
+
+  async function salvarPerfil(e) {
+    e.preventDefault()
+    setSalvando(true)
+    setErro('')
+
+    if (!apelido.trim()) {
+      setErro('Apelido é obrigatório.')
+      setSalvando(false)
+      return
+    }
+
+    const { data: { user } } = await supabase.auth.getUser()
+
+    const { error } = await supabase.from('profiles').insert({
+      id:            user.id,
+      nickname:      apelido.trim(),
+      avatar_gender: avatarGenero,
+      avatar_id:     avatarId,
+      bike_name:     bikeName.trim(),
+    })
+
+    if (error) {
+      setErro('Apelido já em uso. Escolha outro.')
+      setSalvando(false)
+      return
+    }
+
+    localStorage.removeItem('rwl_pending_nickname')
+    localStorage.removeItem('rwl_pending_avatar')
+    setCarregando(true)
+    setConfigurandoPerfil(false)
+    await carregar()
+  }
+
+  async function sair() {
+    await supabase.auth.signOut()
+    router.push('/')
+  }
+
+  // ─── Loading ──────────────────────────────────────────────────────────────
+  if (carregando) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-xs blink" style={{ color: '#00ff41' }}>CARREGANDO...</p>
+      </div>
+    )
+  }
+
+  // ─── Primeiro acesso: configurar personagem ───────────────────────────────
+  if (configurandoPerfil) {
+    return (
+      <div className="min-h-screen p-4 overflow-y-auto">
+        <div className="max-w-sm mx-auto py-6">
+          <h1 className="text-xs mb-1 text-center" style={{ color: '#f0c030' }}>BEM-VINDO!</h1>
+          <p className="text-xs mb-6 text-center" style={{ color: '#9b59b6' }}>CRIE SEU PERSONAGEM</p>
+
+          {erro && (
+            <p className="text-xs mb-4 p-2" style={{ color: '#e74c3c', border: '2px solid #e74c3c' }}>
+              ✗ {erro}
+            </p>
+          )}
+
+          <form onSubmit={salvarPerfil} className="flex flex-col gap-5">
+            <div>
+              <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>APELIDO</label>
+              <input type="text" value={apelido} onChange={e => setApelido(e.target.value)}
+                required maxLength={20} className="pixel-input" placeholder="SeuApelido" />
+            </div>
+
+            <div>
+              <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>ESCOLHA SEU AVATAR</label>
+              <AvatarPicker value={avatarId} onChange={setAvatarId} stats={{ kmTotal: 0, streakDays: 0, nivel: 1 }} />
+            </div>
+
+            <div>
+              <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>GÊNERO</label>
+              <div className="flex gap-3">
+                {[{ valor: 'female', label: 'FEMININO' }, { valor: 'male', label: 'MASCULINO' }].map(({ valor, label }) => (
+                  <button key={valor} type="button" onClick={() => setAvatarGenero(valor)}
+                    style={{ flex: 1, padding: '8px 4px', fontFamily: 'inherit', fontSize: '8px', cursor: 'pointer',
+                      background: avatarGenero === valor ? '#9b59b6' : '#16213e', color: '#fff', border: '3px solid #9b59b6' }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs mb-2" style={{ color: '#9b59b6' }}>APELIDO DA BIKE</label>
+              <input type="text" value={bikeName} onChange={e => setBikeName(e.target.value)}
+                maxLength={30} className="pixel-input" placeholder="Trovão Roxo" />
+            </div>
+            <button type="submit" disabled={salvando} className="pixel-btn pixel-btn-purple mt-2">
+              {salvando ? 'SALVANDO...' : '★ ENTRAR NO JOGO'}
+            </button>
+          </form>
+        </div>
+      </div>
+    )
+  }
+
+  // ─── Dashboard HUD ────────────────────────────────────────────────────────
+  if (!perfil) return null
+  const nivel       = calcularNivel(perfil.xp)
+  const hoje        = new Date().toISOString().split('T')[0]
+  const pedalouHoje = perfil.last_ride_date === hoje
+  const META_SEMANAL = 50
+
+  // Missões
+  const progressoStreak = Math.min((perfil.streak_days / 7) * 100, 100)
+  const progressoMeta   = Math.min((Number(kmSemana) / META_SEMANAL) * 100, 100)
+
+  // Feed de atividade
+  const feedEventos = []
+  if (pedalouHoje)                  feedEventos.push({ icon: '▶', texto: 'PEDAL REGISTRADO HOJE',       cor: '#00ff41' })
+  if (perfil.streak_days >= 7)      feedEventos.push({ icon: '⚡', texto: `STREAK MÁXIMO ${perfil.streak_days}D!`, cor: '#f0c030' })
+  else if (perfil.streak_days >= 3) feedEventos.push({ icon: '🔥', texto: `STREAK ${perfil.streak_days} DIAS`,    cor: '#f0c030' })
+  if (Number(kmSemana) >= META_SEMANAL) feedEventos.push({ icon: '🎯', texto: 'META SEMANAL ATINGIDA!',   cor: '#00ff41' })
+  if (nivel.nivel >= 2)             feedEventos.push({ icon: '★',  texto: `NÍV ${nivel.nivel} — ${nivel.titulo}`, cor: '#9b59b6' })
+  if (feedEventos.length === 0)     feedEventos.push({ icon: '○',  texto: 'PEDAL HOJE E GANHE XP',        cor: '#333' })
+
+  // Badges
+  const BADGES = [
+    { id: 'pedal',    icon: '🚴', label: '1º PEDAL',  desbloqueada: kmTotal > 0 },
+    { id: 'cent',     icon: '💯', label: '100 KM',     desbloqueada: kmTotal >= 100 },
+    { id: 'streak7',  icon: '🔥', label: 'STREAK 7',  desbloqueada: perfil.streak_days >= 7 },
+    { id: 'amador',   icon: '⭐', label: 'AMADOR',     desbloqueada: nivel.nivel >= 2 },
+    { id: 'vet',      icon: '🏆', label: 'VETERANO',   desbloqueada: nivel.nivel >= 3 },
+  ]
+
+  // Temporada
+  const FIM_SEASON      = new Date('2026-06-30')
+  const diasRestantes   = Math.max(0, Math.ceil((FIM_SEASON - new Date()) / 86400000))
+  const META_SEASON_XP  = 2000
+  const progressoSeason = Math.min(Math.round((perfil.xp / META_SEASON_XP) * 100), 100)
+
+  const medalhas = ['🥇', '🥈', '🥉', '4.', '5.']
+
+  return (
+    <div className="min-h-screen pb-20 p-3">
+    <div className="max-w-2xl mx-auto">
+
+      {/* ── Header (largura total) ─────────────────────────────────────── */}
+      <div className="flex justify-between items-start mb-4">
+        <div className="flex items-center gap-2">
+          <Avatar avatarId={perfil.avatar_id || 'corvo'} size={1} />
+          <div>
+            <p style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit' }}>RIDE WARS LEAGUE</p>
+            <h1 className="text-xs mt-1" style={{ color: '#00ff41' }}>{perfil.nickname}</h1>
+            {perfil.bike_name && (
+              <p style={{ color: '#444', fontSize: '7px', fontFamily: 'inherit', marginTop: '3px' }}>🚲 {perfil.bike_name}</p>
+            )}
+          </div>
+        </div>
+        <button onClick={sair} className="pixel-btn pixel-btn-red px-2 py-1" style={{ fontSize: '7px' }}>
+          SAIR
+        </button>
+      </div>
+
+      {/* ── Grid de 2 colunas no desktop ──────────────────────────────── */}
+      <div className="md:grid md:grid-cols-2 md:gap-4">
+
+        {/* ════ COLUNA ESQUERDA ════════════════════════════════════════ */}
+        <div>
+
+          {/* XP HUD */}
+          <div className="pixel-box-gold p-3 mb-3">
+            <div className="flex justify-between items-center mb-2">
+              <span style={{ color: '#f0c030', fontSize: '8px', fontFamily: 'inherit' }}>
+                LVL {nivel.nivel} — {nivel.titulo}
+              </span>
+              <span style={{ color: '#9b59b6', fontSize: '8px', fontFamily: 'inherit' }}>
+                {perfil.xp} XP
+              </span>
+            </div>
+            <div className="xp-bar-container" style={{ height: '18px', position: 'relative' }}>
+              <div className="xp-bar-fill" style={{ width: `${nivel.progresso}%` }} />
+              <span style={{
+                position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
+                justifyContent: 'center', fontSize: '6px', fontFamily: 'inherit',
+                color: '#000', mixBlendMode: 'difference', filter: 'invert(1)',
+              }}>
+                {nivel.progresso}%
+              </span>
+            </div>
+            {nivel.xpParaProximo > 0 && (
+              <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginTop: '4px' }}>
+                {nivel.xpParaProximo} XP para nível {nivel.nivel + 1}
+              </p>
+            )}
+          </div>
+
+          {/* Stats strip */}
+          <div className="grid grid-cols-4 gap-1 mb-3">
+            {[
+              { icon: '📅', valor: kmSemana,            label: 'KM/SEM', cor: '#00ff41' },
+              { icon: '🗓',  valor: kmMes,               label: 'KM/MÊS', cor: '#00ff41' },
+              { icon: '🔥',  valor: perfil.streak_days,  label: 'STREAK', cor: '#f0c030' },
+              { icon: '⭐',  valor: nivel.nivel,          label: 'NÍVEL',  cor: '#f0c030' },
+            ].map(({ icon, valor, label, cor }) => (
+              <div key={label} className="stat-cell">
+                <div style={{ fontSize: '14px', lineHeight: 1, marginBottom: '4px' }}>{icon}</div>
+                <div style={{ color: cor, fontSize: '9px', fontFamily: 'inherit', marginBottom: '2px' }}>{valor}</div>
+                <div style={{ color: '#444', fontSize: '5px', fontFamily: 'inherit' }}>{label}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Missões */}
+          <div className="pixel-box-purple mb-3">
+            <div className="flex items-center justify-between px-3 pt-2 pb-1">
+              <span style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit' }}>▸ MISSÕES</span>
+              <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>DIÁRIAS</span>
+            </div>
+            <div className="mission-row">
+              <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{pedalouHoje ? '✓' : '○'}</span>
+              <span style={{ color: pedalouHoje ? '#00ff41' : '#555', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
+                PEDALAR HOJE
+              </span>
+              {pedalouHoje
+                ? <span style={{ color: '#00ff41', fontSize: '6px', fontFamily: 'inherit' }}>FEITO!</span>
+                : <span style={{ color: '#e74c3c', fontSize: '6px', fontFamily: 'inherit' }}>PENDENTE</span>
+              }
+            </div>
+            <div className="mission-row">
+              <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{perfil.streak_days >= 7 ? '✓' : '○'}</span>
+              <span style={{ color: '#555', fontSize: '7px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>STREAK 7D</span>
+              <div className="mini-bar-container" style={{ margin: '0 6px' }}>
+                <div className="mini-bar-fill-gold" style={{ width: `${progressoStreak}%` }} />
+              </div>
+              <span style={{ color: '#f0c030', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                {perfil.streak_days}/7
+              </span>
+            </div>
+            <div className="mission-row">
+              <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{Number(kmSemana) >= META_SEMANAL ? '✓' : '○'}</span>
+              <span style={{ color: '#555', fontSize: '7px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>META {META_SEMANAL}KM</span>
+              <div className="mini-bar-container" style={{ margin: '0 6px' }}>
+                <div className="mini-bar-fill-green" style={{ width: `${progressoMeta}%` }} />
+              </div>
+              <span style={{ color: '#00ff41', fontSize: '6px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                {kmSemana}/{META_SEMANAL}
+              </span>
+            </div>
+          </div>
+
+          {/* Botão START */}
+          <Link href="/register-ride" className="pixel-btn-start mb-3" style={{ display: 'block' }}>
+            <div style={{ fontSize: '8px', marginBottom: '4px', letterSpacing: '2px' }}>▶ PRESS START</div>
+            <div style={{ fontSize: '10px' }}>REGISTRAR PEDAL</div>
+          </Link>
+
+          {/* Grupos */}
+          <Link href="/groups" className="pixel-btn pixel-btn-purple text-xs py-3 mb-3" style={{ display: 'block' }}>
+            ⚔ VER GRUPOS E DESAFIOS
+          </Link>
+
+        </div>{/* fim coluna esquerda */}
+
+        {/* ════ COLUNA DIREITA ════════════════════════════════════════ */}
+        <div>
+
+          {/* Feed de Atividade */}
+          <div className="pixel-box mb-3">
+            <div className="flex items-center justify-between px-3 pt-2 pb-1">
+              <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ ATIVIDADE</span>
+              <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>RECENTE</span>
+            </div>
+            {feedEventos.map((ev, i) => (
+              <div key={i} className="feed-item">
+                <span style={{ fontSize: '10px', width: '16px', textAlign: 'center' }}>{ev.icon}</span>
+                <span style={{ color: ev.cor, fontSize: '7px', fontFamily: 'inherit', lineHeight: 1.4 }}>
+                  {ev.texto}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Temporada */}
+          <div className="pixel-box-purple mb-3 p-3">
+            <div className="flex justify-between items-center mb-2">
+              <span style={{ color: '#9b59b6', fontSize: '8px', fontFamily: 'inherit' }}>SEASON 01</span>
+              <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
+                {diasRestantes}D RESTANTES
+              </span>
+            </div>
+            <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginBottom: '6px' }}>
+              TOMB SEASON — META: {META_SEASON_XP} XP
+            </p>
+            <div className="xp-bar-container" style={{ height: '12px', position: 'relative', borderColor: '#9b59b6' }}>
+              <div className="season-bar-fill" style={{ width: `${progressoSeason}%` }} />
+              <span style={{
+                position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
+                justifyContent: 'center', fontSize: '5px', fontFamily: 'inherit', color: '#fff',
+              }}>
+                {perfil.xp}/{META_SEASON_XP}
+              </span>
+            </div>
+          </div>
+
+          {/* Badges */}
+          <div className="pixel-box mb-3">
+            <div className="flex items-center justify-between px-3 pt-2 pb-2">
+              <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ CONQUISTAS</span>
+              <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>
+                {BADGES.filter(b => b.desbloqueada).length}/{BADGES.length}
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-1 px-3 pb-3">
+              {BADGES.map(b => (
+                <div key={b.id} className={`badge-slot${b.desbloqueada ? ' unlocked' : ''}`}>
+                  <span style={{ fontSize: '18px', lineHeight: 1 }}>{b.icon}</span>
+                  <span style={{
+                    fontSize: '5px', fontFamily: 'inherit', textAlign: 'center', lineHeight: 1.3,
+                    color: b.desbloqueada ? '#f0c030' : '#333',
+                  }}>
+                    {b.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Ranking Semanal */}
+          <div className="pixel-box mb-3">
+            <div className="flex items-center justify-between px-3 pt-2 pb-1">
+              <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>▸ RANKING SEMANAL</span>
+              <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>KM</span>
+            </div>
+            {rankingSemanal.length <= 1 ? (
+              <div className="px-3 pb-3 pt-1">
+                <p style={{ color: '#333', fontSize: '7px', fontFamily: 'inherit' }}>SEM RIVAIS ESTA SEMANA</p>
+                <p style={{ color: '#9b59b6', fontSize: '6px', fontFamily: 'inherit', marginTop: '4px' }}>
+                  CONVIDE AMIGOS PARA GRUPOS ↓
+                </p>
+              </div>
+            ) : (
+              <div className="pb-2">
+                {rankingSemanal.map((jogador, i) => {
+                  const éVocê = jogador.id === perfil.id
+                  return (
+                    <div key={jogador.id} className="mission-row" style={éVocê ? { background: '#0f1f0f' } : {}}>
+                      <span style={{ fontSize: '12px', width: '20px' }}>{medalhas[i] || `${i+1}.`}</span>
+                      <span style={{ color: éVocê ? '#00ff41' : '#aaa', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
+                        {jogador.nickname}{éVocê ? ' ◀' : ''}
+                      </span>
+                      <span style={{ color: '#00ff41', fontSize: '7px', fontFamily: 'inherit' }}>
+                        {Number(jogador.km).toFixed(1)}km
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Ranking Global XP */}
+          {ranking.length > 1 && (
+            <div className="pixel-box mb-3">
+              <div className="flex items-center justify-between px-3 pt-2 pb-1">
+                <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>▸ RANKING GLOBAL</span>
+                <span style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>XP</span>
+              </div>
+              <div className="pb-2">
+                {ranking.map((jogador, i) => {
+                  const éVocê = jogador.id === perfil.id
+                  return (
+                    <div key={jogador.id} className="mission-row" style={éVocê ? { background: '#0f1f0f' } : {}}>
+                      <span style={{ fontSize: '12px', width: '20px' }}>{medalhas[i] || `${i+1}.`}</span>
+                      <span style={{ color: éVocê ? '#00ff41' : '#aaa', fontSize: '7px', fontFamily: 'inherit', flex: 1 }}>
+                        {jogador.nickname}{éVocê ? ' ◀' : ''}
+                      </span>
+                      <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
+                        {jogador.xp} XP
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+        </div>{/* fim coluna direita */}
+
+      </div>{/* fim grid 2-col */}
+    </div>{/* fim max-w-2xl */}
+
+      {/* ── Nav inferior ───────────────────────────────────────────────── */}
+      <nav className="fixed bottom-0 left-0 right-0 flex" style={{ background: '#16213e', borderTop: '3px solid #00ff41' }}>
+        <Link href="/dashboard" className="flex-1 text-center py-3">
+          <span className="text-xs" style={{ color: '#00ff41' }}>🏠 HOME</span>
+        </Link>
+        <Link href="/groups" className="flex-1 text-center py-3">
+          <span className="text-xs" style={{ color: '#555' }}>⚔ GRUPOS</span>
+        </Link>
+        <Link href="/profile" className="flex-1 text-center py-3">
+          <span className="text-xs" style={{ color: '#555' }}>👤 PERFIL</span>
+        </Link>
+      </nav>
+    </div>
+  )
+}

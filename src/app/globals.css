@@ -1,26 +1,257 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --pixel-bg:     #1a1a2e;
+  --pixel-card:   #16213e;
+  --pixel-green:  #00ff41;
+  --pixel-purple: #9b59b6;
+  --pixel-gold:   #f0c030;
+  --pixel-red:    #e74c3c;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--pixel-bg);
+  color: var(--pixel-green);
+  font-family: 'Press Start 2P', monospace;
+}
+
+/* Card com borda pixel */
+.pixel-box {
+  background: var(--pixel-card);
+  border: 4px solid var(--pixel-green);
+  box-shadow: 4px 4px 0px #000;
+}
+
+.pixel-box-gold {
+  background: var(--pixel-card);
+  border: 4px solid var(--pixel-gold);
+  box-shadow: 4px 4px 0px #000;
+}
+
+.pixel-box-purple {
+  background: var(--pixel-card);
+  border: 4px solid var(--pixel-purple);
+  box-shadow: 4px 4px 0px #000;
+}
+
+/* Botões */
+.pixel-btn {
+  background: var(--pixel-green);
+  color: #000;
+  border: none;
+  padding: 12px 16px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  cursor: pointer;
+  box-shadow: 4px 4px 0px #005500;
+  transition: transform 0.08s, box-shadow 0.08s;
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.pixel-btn:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px #005500;
+}
+
+.pixel-btn:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.pixel-btn-purple {
+  background: var(--pixel-purple);
+  color: #fff;
+  box-shadow: 4px 4px 0px #4a0080;
+}
+
+.pixel-btn-purple:hover {
+  box-shadow: 2px 2px 0px #4a0080;
+}
+
+.pixel-btn-red {
+  background: transparent;
+  color: var(--pixel-red);
+  border: 2px solid var(--pixel-red);
+  box-shadow: none;
+}
+
+.pixel-btn-red:hover {
+  background: var(--pixel-red);
+  color: #fff;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Inputs */
+.pixel-input {
+  background: #0f0f0f;
+  border: 3px solid var(--pixel-green);
+  color: var(--pixel-green);
+  padding: 10px 12px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  width: 100%;
+  outline: none;
+}
+
+.pixel-input:focus {
+  border-color: var(--pixel-gold);
+}
+
+.pixel-input::placeholder {
+  color: #333;
+}
+
+/* Barra de XP */
+.xp-bar-container {
+  background: #0f0f0f;
+  border: 3px solid var(--pixel-green);
+  height: 20px;
+}
+
+.xp-bar-fill {
+  background: linear-gradient(90deg, #00cc33, #00ff41);
+  height: 100%;
+  transition: width 0.6s ease;
+}
+
+/* Animação de piscar (cursor, loading) */
+.blink {
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+/* Botão START arcade — pulso neon */
+@keyframes neon-pulse {
+  0%, 100% { box-shadow: 4px 4px 0px #005500, 0 0 8px #00ff41; }
+  50%       { box-shadow: 4px 4px 0px #005500, 0 0 22px #00ff41, 0 0 4px #00ff41; }
+}
+
+.pixel-btn-start {
+  background: var(--pixel-green);
+  color: #000;
+  border: none;
+  padding: 18px 16px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  animation: neon-pulse 1.8s ease-in-out infinite;
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  transition: transform 0.08s;
+}
+
+.pixel-btn-start:hover {
+  transform: translate(2px, 2px);
+  animation: none;
+  box-shadow: 2px 2px 0px #005500;
+}
+
+.pixel-btn-start:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+/* Célula de stat compacta (strip de 4 colunas) */
+.stat-cell {
+  background: var(--pixel-card);
+  border: 3px solid #333;
+  padding: 8px 4px;
+  text-align: center;
+}
+
+.stat-cell:hover {
+  border-color: var(--pixel-green);
+}
+
+/* Linha de missão */
+.mission-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid #1f2e50;
+}
+
+.mission-row:last-child {
+  border-bottom: none;
+}
+
+/* Mini barra de progresso (missões) */
+.mini-bar-container {
+  flex: 1;
+  background: #0f0f0f;
+  border: 2px solid #333;
+  height: 10px;
+}
+
+.mini-bar-fill-green {
+  background: var(--pixel-green);
+  height: 100%;
+}
+
+.mini-bar-fill-gold {
+  background: var(--pixel-gold);
+  height: 100%;
+}
+
+/* Hover sutil nos cards (micro-interação) */
+.pixel-box,
+.pixel-box-gold,
+.pixel-box-purple {
+  transition: border-color 0.15s ease;
+}
+
+/* Linha do feed de atividade */
+.feed-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #1a2a40;
+  font-family: 'Press Start 2P', monospace;
+}
+
+.feed-item:last-child {
+  border-bottom: none;
+}
+
+/* Slot de badge */
+.badge-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 2px;
+  background: #0f0f0f;
+  border: 3px solid #222;
+  gap: 4px;
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+
+.badge-slot.unlocked {
+  opacity: 1;
+  filter: none;
+  border-color: var(--pixel-gold);
+  animation: neon-pulse-gold 2.5s ease-in-out infinite;
+}
+
+@keyframes neon-pulse-gold {
+  0%, 100% { box-shadow: 2px 2px 0px #664400, 0 0 4px #f0c030; }
+  50%       { box-shadow: 2px 2px 0px #664400, 0 0 12px #f0c030; }
+}
+
+/* Barra de progresso da temporada */
+.season-bar-fill {
+  background: linear-gradient(90deg, #9b59b6, #c0f);
+  height: 100%;
+  transition: width 0.6s ease;
 }
