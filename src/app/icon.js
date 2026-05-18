@@ -9,28 +9,24 @@ export default function Icon() {
       <div style={{
         background: '#1a1a2e',
         width: '100%', height: '100%',
-        display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
-        {/* Pixel art sword — CSS shapes only */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          {/* ponta */}
-          <div style={{ width: 14, height: 14, background: '#00ff41' }} />
-          {/* lâmina */}
-          <div style={{ width: 14, height: 60, background: '#00ff41' }} />
-          {/* guarda */}
-          <div style={{ width: 58, height: 14, background: '#f0c030' }} />
-          {/* cabo */}
-          <div style={{ width: 14, height: 30, background: '#aaaaaa' }} />
-          {/* pomo */}
-          <div style={{ width: 26, height: 14, background: '#f0c030' }} />
-        </div>
-        {/* RWL */}
         <div style={{
-          display: 'flex', color: '#00ff41', fontSize: 32,
-          fontFamily: 'monospace', fontWeight: 900,
-          letterSpacing: '4px', marginTop: 12,
-        }}>RWL</div>
+          display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center',
+          width: 158, height: 158,
+          border: '10px solid #00ff41',
+        }}>
+          <div style={{
+            display: 'flex', color: '#00ff41', fontSize: 62,
+            fontFamily: 'monospace', fontWeight: 900, lineHeight: 1,
+          }}>RWL</div>
+          <div style={{ display: 'flex', width: 96, height: 5, background: '#f0c030', marginTop: 10 }} />
+          <div style={{
+            display: 'flex', color: '#f0c030', fontSize: 15,
+            fontFamily: 'monospace', letterSpacing: '2px', marginTop: 8,
+          }}>LEAGUE</div>
+        </div>
       </div>
     ),
     { ...size }

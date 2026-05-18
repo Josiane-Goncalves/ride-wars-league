@@ -9,28 +9,24 @@ export default function AppleIcon() {
       <div style={{
         background: '#1a1a2e',
         width: '100%', height: '100%',
-        display: 'flex', flexDirection: 'column',
-        alignItems: 'center', justifyContent: 'center',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
-        {/* Pixel art sword — CSS shapes only */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          {/* ponta */}
-          <div style={{ width: 13, height: 13, background: '#00ff41' }} />
-          {/* lâmina */}
-          <div style={{ width: 13, height: 56, background: '#00ff41' }} />
-          {/* guarda */}
-          <div style={{ width: 54, height: 13, background: '#f0c030' }} />
-          {/* cabo */}
-          <div style={{ width: 13, height: 28, background: '#aaaaaa' }} />
-          {/* pomo */}
-          <div style={{ width: 24, height: 13, background: '#f0c030' }} />
-        </div>
-        {/* RWL */}
         <div style={{
-          display: 'flex', color: '#00ff41', fontSize: 30,
-          fontFamily: 'monospace', fontWeight: 900,
-          letterSpacing: '4px', marginTop: 11,
-        }}>RWL</div>
+          display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center',
+          width: 148, height: 148,
+          border: '10px solid #00ff41',
+        }}>
+          <div style={{
+            display: 'flex', color: '#00ff41', fontSize: 58,
+            fontFamily: 'monospace', fontWeight: 900, lineHeight: 1,
+          }}>RWL</div>
+          <div style={{ display: 'flex', width: 90, height: 5, background: '#f0c030', marginTop: 9 }} />
+          <div style={{
+            display: 'flex', color: '#f0c030', fontSize: 14,
+            fontFamily: 'monospace', letterSpacing: '2px', marginTop: 8,
+          }}>LEAGUE</div>
+        </div>
       </div>
     ),
     { ...size }
