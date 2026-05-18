@@ -236,22 +236,9 @@ export default function GroupDetail() {
             {grupo.invite_code}
           </p>
         </div>
-        <div className="flex gap-2">
-          <button onClick={copiarCodigo} className="pixel-btn text-xs px-3 py-2" style={{ fontSize: '7px' }}>
-            {copiado ? '✓' : 'COPIAR'}
-          </button>
-          <button
-            onClick={() => {
-              const url = `${window.location.origin}/join/${grupo.invite_code}`
-              const texto = `⚔ Entre no meu grupo no Ride Wars League!\n${grupo.name}\n${url}`
-              window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank')
-            }}
-            style={{ background: '#25d366', border: 'none', color: '#fff',
-              fontSize: '12px', padding: '6px 10px', cursor: 'pointer' }}
-            title="Compartilhar link no WhatsApp">
-            📱
-          </button>
-        </div>
+        <button onClick={copiarCodigo} className="pixel-btn text-xs px-3 py-2" style={{ fontSize: '7px' }}>
+          {copiado ? '✓' : 'COPIAR'}
+        </button>
       </div>
 
       {/* Feedbacks */}
