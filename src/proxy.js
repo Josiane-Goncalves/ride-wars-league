@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse } from 'next/server'
 
-const ROTAS_PROTEGIDAS = ['/dashboard', '/profile', '/register-ride', '/groups']
+const ROTAS_PROTEGIDAS = ['/dashboard', '/profile', '/register-ride', '/groups', '/admin']
 
 export async function proxy(request) {
   let supabaseResponse = NextResponse.next({ request })

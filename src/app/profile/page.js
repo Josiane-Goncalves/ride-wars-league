@@ -112,17 +112,33 @@ export default function Profile() {
     setDeletandoConta(true)
     const { data: { user } } = await supabase.auth.getUser()
     const uid = user.id
+
+    // Participações em desafios e registros independentes
+    await supabase.from('challenge_participants').delete().eq('user_id', uid)
     await Promise.all([
-      supabase.from('challenge_participants').delete().eq('user_id', uid),
       supabase.from('boss_defeats').delete().eq('user_id', uid),
       supabase.from('mission_completions').delete().eq('user_id', uid),
-      supabase.from('taunts').delete().eq('from_user_id', uid),
-      supabase.from('taunts').delete().eq('to_user_id', uid),
+      supabase.from('taunts').delete().or(`from_user_id.eq.${uid},to_user_id.eq.${uid}`),
     ])
     await Promise.all([
       supabase.from('group_members').delete().eq('user_id', uid),
       supabase.from('rides').delete().eq('user_id', uid),
     ])
+
+    // Grupos criados pelo usuário: limpa dependências antes de deletar
+    const { data: grupos } = await supabase.from('groups').select('id').eq('created_by', uid)
+    if (grupos?.length) {
+      const gids = grupos.map(g => g.id)
+      const { data: desafios } = await supabase.from('challenges').select('id').in('group_id', gids)
+      if (desafios?.length) {
+        const dids = desafios.map(d => d.id)
+        await supabase.from('challenge_participants').delete().in('challenge_id', dids)
+      }
+      await supabase.from('challenges').delete().in('group_id', gids)
+      await supabase.from('group_members').delete().in('group_id', gids)
+      await supabase.from('groups').delete().in('id', gids)
+    }
+
     await supabase.from('profiles').delete().eq('id', uid)
     await supabase.auth.signOut()
     router.push('/')
