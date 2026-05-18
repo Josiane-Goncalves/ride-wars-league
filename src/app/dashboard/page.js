@@ -13,6 +13,7 @@ import { getMensagemById } from '@/lib/taunts'
 import Avatar, { AvatarPicker } from '@/components/Avatar'
 import Onboarding from '@/components/Onboarding'
 import TauntAlert from '@/components/TauntAlert'
+import WeeklySummary from '@/components/WeeklySummary'
 
 export default function Dashboard() {
   const [perfil, setPerfil]               = useState(null)
@@ -33,8 +34,11 @@ export default function Dashboard() {
   const [tauntsRecebidos, setTauntsRecebidos] = useState([])
   const { toasts, addToast }                  = useToasts()
 
-  const [mostrarOnboarding, setMostrarOnboarding] = useState(false)
-  const [mostrarAlertaTaunt, setMostrarAlertaTaunt] = useState(false)
+  const [mostrarOnboarding, setMostrarOnboarding]     = useState(false)
+  const [mostrarAlertaTaunt, setMostrarAlertaTaunt]   = useState(false)
+  const [mostrarResumoSemanal, setMostrarResumoSemanal] = useState(false)
+  const [resumoKm, setResumoKm]   = useState(0)
+  const [resumoPedais, setResumoPedais] = useState(0)
 
   // Estado do formulário de primeiro acesso
   const [configurandoPerfil, setConfigurandoPerfil] = useState(false)
@@ -119,7 +123,7 @@ export default function Dashboard() {
         .gte('ride_date', inicioMes.toISOString().split('T')[0]),
       supabase.from('profiles').select('id, nickname, xp')
         .order('xp', { ascending: false }).limit(3),
-      supabase.from('rides').select('km').eq('user_id', userId),
+      supabase.from('rides').select('km, ride_date').eq('user_id', userId),
       supabase.from('rides')
         .select('user_id, km, profiles(id, nickname)')
         .gte('ride_date', dataSemana),
@@ -220,6 +224,29 @@ export default function Dashboard() {
     const tauntsNaoLidosData = (tauntRows || []).filter(t => !t.seen)
     if (tauntsNaoLidosData.length > 0) {
       setMostrarAlertaTaunt(true)
+    }
+
+    // Resumo semanal — mostra uma vez por semana na primeira abertura
+    if (typeof window !== 'undefined') {
+      const storedKey = localStorage.getItem('rwl_weekly_recap')
+      if (storedKey !== weekKey) {
+        const iniAnterior = new Date()
+        iniAnterior.setDate(iniAnterior.getDate() - iniAnterior.getDay() - 7)
+        iniAnterior.setHours(0, 0, 0, 0)
+        const fimAnterior = new Date(iniAnterior)
+        fimAnterior.setDate(fimAnterior.getDate() + 6)
+        const iniStr = iniAnterior.toISOString().split('T')[0]
+        const fimStr = fimAnterior.toISOString().split('T')[0]
+        const ridesAnt = (todos || []).filter(r => r.ride_date >= iniStr && r.ride_date <= fimStr)
+        const kmAnt = ridesAnt.reduce((a, r) => a + Number(r.km), 0)
+        if (kmAnt > 0) {
+          setResumoKm(kmAnt)
+          setResumoPedais(ridesAnt.length)
+          setMostrarResumoSemanal(true)
+        } else {
+          localStorage.setItem('rwl_weekly_recap', weekKey)
+        }
+      }
     }
 
     setPerfil(perfilData)
@@ -657,10 +684,24 @@ export default function Dashboard() {
             </div>
           </div>
 
+          {/* Banner temporada encerramento */}
+          {diasRestantes <= 7 && diasRestantes > 0 && (
+            <div className="blink pixel-box mb-3 p-3" style={{ borderColor: '#f0c030' }}>
+              <p style={{ color: '#f0c030', fontSize: '8px', fontFamily: 'inherit', marginBottom: '4px' }}>
+                ⚠ SEASON 01 ENCERRA EM {diasRestantes} DIA{diasRestantes !== 1 ? 'S' : ''}!
+              </p>
+              <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
+                CORRA PARA SUBIR NO RANKING!
+              </p>
+            </div>
+          )}
+
           {/* Temporada */}
           <div className="pixel-box-purple mb-3 p-3">
             <div className="flex justify-between items-center mb-2">
-              <span style={{ color: '#9b59b6', fontSize: '8px', fontFamily: 'inherit' }}>SEASON 01</span>
+              <Link href="/season/1" style={{ color: '#9b59b6', fontSize: '8px', fontFamily: 'inherit', textDecoration: 'none' }}>
+                SEASON 01 →
+              </Link>
               <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>
                 {diasRestantes}D RESTANTES
               </span>
@@ -746,6 +787,17 @@ export default function Dashboard() {
     </div>{/* fim max-w-2xl */}
 
       <ToastContainer toasts={toasts} />
+
+      {mostrarResumoSemanal && !mostrarOnboarding && !mostrarAlertaTaunt && (
+        <WeeklySummary
+          km={resumoKm}
+          pedais={resumoPedais}
+          onClose={() => {
+            localStorage.setItem('rwl_weekly_recap', getWeekKey())
+            setMostrarResumoSemanal(false)
+          }}
+        />
+      )}
 
       {mostrarAlertaTaunt && !mostrarOnboarding && (
         <TauntAlert

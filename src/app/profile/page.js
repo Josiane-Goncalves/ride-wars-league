@@ -13,7 +13,10 @@ export default function Profile() {
   const [kmTotal, setKmTotal]         = useState(0)
   const [totalRides, setTotalRides]   = useState(0)
   const [bossDefeats, setBossDefeats] = useState(0)
-  const [kmPorSemana, setKmPorSemana] = useState([])
+  const [kmPorSemana, setKmPorSemana]         = useState([])
+  const [elevacaoTotal, setElevacaoTotal]     = useState(0)
+  const [melhorSemana, setMelhorSemana]       = useState(0)
+  const [pedaisVerificados, setPedaisVerificados] = useState(0)
   const [carregando, setCarregando] = useState(true)
 
   // Campos editáveis
@@ -40,7 +43,7 @@ export default function Profile() {
 
     const [{ data: p }, { data: rides }, { data: defeats }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', user.id).single(),
-      supabase.from('rides').select('km, ride_date').eq('user_id', user.id),
+      supabase.from('rides').select('km, ride_date, elevation_meters, verified').eq('user_id', user.id),
       supabase.from('boss_defeats').select('id').eq('user_id', user.id),
     ])
 
@@ -75,6 +78,25 @@ export default function Profile() {
       semanas.push({ label, km: kmW })
     }
     setKmPorSemana(semanas)
+
+    // Stats expandidos
+    setElevacaoTotal((rides || []).reduce((a, r) => a + Number(r.elevation_meters || 0), 0))
+    setPedaisVerificados((rides || []).filter(r => r.verified).length)
+
+    // Melhor semana (últimas 12 semanas)
+    let best = 0
+    for (let w = 0; w < 12; w++) {
+      const ini = new Date()
+      ini.setDate(ini.getDate() - ini.getDay() - w * 7)
+      ini.setHours(0, 0, 0, 0)
+      const fim = new Date(ini); fim.setDate(fim.getDate() + 6)
+      const iniStr = ini.toISOString().split('T')[0]
+      const fimStr = fim.toISOString().split('T')[0]
+      const kmW = (rides || []).filter(r => r.ride_date >= iniStr && r.ride_date <= fimStr)
+        .reduce((a, r) => a + Number(r.km), 0)
+      if (kmW > best) best = kmW
+    }
+    setMelhorSemana(best)
     setCarregando(false)
   }
 
@@ -204,6 +226,19 @@ export default function Profile() {
           { label: 'XP TOTAL',   valor: perfil.xp,    cor: '#f0c030' },
           { label: 'BOSSES',     valor: bossDefeats,  cor: '#e74c3c' },
           { label: 'CONQUISTAS', valor: `${BADGES.filter(b => b.desbloqueada).length}/${BADGES.length}`, cor: '#9b59b6' },
+        ].map(({ label, valor, cor }) => (
+          <div key={label} className="stat-cell text-center">
+            <div style={{ color: cor, fontSize: '9px', fontFamily: 'inherit', marginBottom: '4px' }}>{valor}</div>
+            <div style={{ color: '#444', fontSize: '5px', fontFamily: 'inherit' }}>{label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        {[
+          { label: 'ELEVAÇÃO',  valor: `${(elevacaoTotal / 1000).toFixed(1)}k m`, cor: '#9b59b6' },
+          { label: 'MELHOR SEM', valor: `${melhorSemana.toFixed(0)} km`,    cor: '#00ff41' },
+          { label: 'STRAVA',     valor: pedaisVerificados,                   cor: '#f0c030' },
         ].map(({ label, valor, cor }) => (
           <div key={label} className="stat-cell text-center">
             <div style={{ color: cor, fontSize: '9px', fontFamily: 'inherit', marginBottom: '4px' }}>{valor}</div>
