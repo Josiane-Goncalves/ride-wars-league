@@ -25,13 +25,29 @@ export default function Groups() {
   const [codigo, setCodigo]       = useState('')
   const [entrando2, setEntrando2] = useState(false)
 
-  const [erro, setErro]           = useState('')
-  const [sucesso, setSucesso]     = useState('')
+  const [erro, setErro]             = useState('')
+  const [sucesso, setSucesso]       = useState('')
+  const [buscaQuery, setBuscaQuery] = useState('')
+  const [resultadosBusca, setResultadosBusca] = useState([])
+  const [buscando, setBuscando]     = useState(false)
 
   const supabase = createClient()
   const router   = useRouter()
 
   useEffect(() => { carregar() }, [])
+
+  async function buscarUsuarios(query) {
+    if (!query.trim()) { setResultadosBusca([]); return }
+    setBuscando(true)
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, nickname, xp')
+      .ilike('nickname', `%${query.trim()}%`)
+      .neq('id', perfil?.id || '')
+      .limit(5)
+    setResultadosBusca(data || [])
+    setBuscando(false)
+  }
 
   async function carregar() {
     const { data: { user } } = await supabase.auth.getUser()
@@ -290,6 +306,42 @@ export default function Groups() {
           ))}
         </div>
       )}
+
+      {/* Busca de usuários */}
+      <div className="mt-6">
+        <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit', marginBottom: '6px' }}>
+          BUSCAR CICLISTAS
+        </p>
+        <div className="flex gap-2 mb-2">
+          <input
+            type="text"
+            value={buscaQuery}
+            onChange={e => { setBuscaQuery(e.target.value); buscarUsuarios(e.target.value) }}
+            placeholder="APELIDO..."
+            className="pixel-input flex-1"
+            style={{ fontSize: '7px' }}
+          />
+          {buscando && <span style={{ color: '#555', fontSize: '7px', alignSelf: 'center' }}>...</span>}
+        </div>
+        {resultadosBusca.length > 0 && (
+          <div className="flex flex-col gap-1">
+            {resultadosBusca.map(u => (
+              <Link
+                key={u.id}
+                href={`/profile/${u.id}`}
+                className="pixel-box p-2 flex justify-between items-center"
+                style={{ textDecoration: 'none' }}
+              >
+                <p style={{ color: '#aaa', fontSize: '7px', fontFamily: 'inherit' }}>{u.nickname}</p>
+                <p style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>{u.xp} XP</p>
+              </Link>
+            ))}
+          </div>
+        )}
+        {buscaQuery.trim() && !buscando && resultadosBusca.length === 0 && (
+          <p style={{ color: '#333', fontSize: '6px', fontFamily: 'inherit' }}>NENHUM RESULTADO.</p>
+        )}
+      </div>
 
     </div>{/* fim max-w-sm */}
 

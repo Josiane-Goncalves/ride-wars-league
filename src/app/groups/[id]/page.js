@@ -34,6 +34,9 @@ export default function GroupDetail() {
   const [enviandoTaunt, setEnviandoTaunt]       = useState(false)
   const [confirmandoSaida, setConfirmandoSaida] = useState(false)
   const [saindo, setSaindo]                     = useState(false)
+  const [confirmandoExpulsao, setConfirmandoExpulsao] = useState(null) // { id, nickname }
+  const [expulsando, setExpulsando]             = useState(false)
+  const [encerrando, setEncerrando]             = useState(null) // challenge id
 
   const supabase = createClient()
   const router   = useRouter()
@@ -191,6 +194,26 @@ export default function GroupDetail() {
     setTimeout(() => setSucesso(''), 3000)
   }
 
+  async function expulsarMembro(userId) {
+    setExpulsando(true)
+    await supabase.from('group_members').delete()
+      .eq('group_id', id).eq('user_id', userId)
+    setConfirmandoExpulsao(null)
+    setExpulsando(false)
+    setSucesso('MEMBRO EXPULSO.')
+    setTimeout(() => setSucesso(''), 3000)
+    await carregar()
+  }
+
+  async function encerrarDesafio(challengeId) {
+    const ontem = new Date(Date.now() - 86400000).toISOString().split('T')[0]
+    await supabase.from('challenges').update({ end_date: ontem }).eq('id', challengeId)
+    setEncerrando(null)
+    setSucesso('DESAFIO ENCERRADO.')
+    setTimeout(() => setSucesso(''), 3000)
+    await carregar()
+  }
+
   if (carregando) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -203,6 +226,7 @@ export default function GroupDetail() {
   const desafiosAtivos    = desafios.filter(d => d.end_date >= hoje)
   const desafiosEncerrados = desafios.filter(d => d.end_date < hoje)
   const medalhas = ['🥇', '🥈', '🥉']
+  const isAdmin = grupo.created_by === perfil.id
 
   return (
     <div className="min-h-screen pb-20 p-3">
@@ -283,6 +307,14 @@ export default function GroupDetail() {
                       fontSize: '6px', fontFamily: 'inherit', padding: '2px 5px', cursor: 'pointer' }}
                   >⚔</button>
                 )}
+                {isAdmin && !éVocê && (
+                  <button
+                    onClick={() => setConfirmandoExpulsao({ id: membro.id, nickname: membro.nickname })}
+                    style={{ background: 'transparent', border: '1px solid #e74c3c', color: '#e74c3c',
+                      fontSize: '6px', fontFamily: 'inherit', padding: '2px 5px', cursor: 'pointer' }}
+                    title="Expulsar membro"
+                  >🗑</button>
+                )}
               </div>
             </div>
           )
@@ -314,6 +346,32 @@ export default function GroupDetail() {
             </div>
             <button onClick={() => setProvocandoMembro(null)}
               className="pixel-btn pixel-btn-red text-xs py-2 mt-3 w-full">CANCELAR</button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: confirmar expulsão */}
+      {confirmandoExpulsao && (
+        <div style={{
+          position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.85)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          zIndex: 1001, padding: '16px',
+        }}>
+          <div className="pixel-box p-4 w-full max-w-xs text-center">
+            <p style={{ color: '#e74c3c', fontSize: '7px', fontFamily: 'inherit', marginBottom: '8px' }}>
+              ⚠ EXPULSAR MEMBRO?
+            </p>
+            <p style={{ color: '#aaa', fontSize: '7px', fontFamily: 'inherit', marginBottom: '16px' }}>
+              {confirmandoExpulsao.nickname.toUpperCase()}
+            </p>
+            <div className="flex gap-3">
+              <button onClick={() => setConfirmandoExpulsao(null)}
+                className="pixel-btn flex-1 text-xs py-2">CANCELAR</button>
+              <button onClick={() => expulsarMembro(confirmandoExpulsao.id)} disabled={expulsando}
+                className="pixel-btn pixel-btn-red flex-1 text-xs py-2">
+                {expulsando ? '...' : 'EXPULSAR'}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -426,7 +484,7 @@ export default function GroupDetail() {
             const progresso = Math.min((total / Number(d.target_value)) * 100, 100)
             return (
               <div key={d.id} className="mission-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
-                <div className="flex justify-between w-full">
+                <div className="flex justify-between w-full items-start">
                   <div className="flex items-center gap-2">
                     <span style={{ color: '#f0c030', fontSize: '7px', fontFamily: 'inherit' }}>{d.title.toUpperCase()}</span>
                     {isElev && (
@@ -434,9 +492,32 @@ export default function GroupDetail() {
                         border: '1px solid #9b59b6', padding: '1px 3px' }}>⛰ ELEV</span>
                     )}
                   </div>
-                  <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
-                    ATÉ {d.end_date}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span style={{ color: '#555', fontSize: '6px', fontFamily: 'inherit' }}>
+                      ATÉ {d.end_date}
+                    </span>
+                    {isAdmin && encerrando !== d.id && (
+                      <button onClick={() => setEncerrando(d.id)}
+                        style={{ background: 'transparent', border: '1px solid #e74c3c', color: '#e74c3c',
+                          fontSize: '5px', fontFamily: 'inherit', padding: '2px 4px', cursor: 'pointer' }}>
+                        ENCERRAR
+                      </button>
+                    )}
+                    {isAdmin && encerrando === d.id && (
+                      <div className="flex gap-1">
+                        <button onClick={() => setEncerrando(null)}
+                          style={{ background: 'transparent', border: '1px solid #555', color: '#555',
+                            fontSize: '5px', fontFamily: 'inherit', padding: '2px 4px', cursor: 'pointer' }}>
+                          NÃO
+                        </button>
+                        <button onClick={() => encerrarDesafio(d.id)}
+                          style={{ background: '#e74c3c', border: 'none', color: '#fff',
+                            fontSize: '5px', fontFamily: 'inherit', padding: '2px 4px', cursor: 'pointer' }}>
+                          SIM
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 w-full">
                   <div className="mini-bar-container" style={{ flex: 1 }}>
