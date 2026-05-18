@@ -277,8 +277,8 @@ export default function GroupDetail() {
                 {!éVocê && (
                   <button
                     onClick={() => setProvocandoMembro({ id: membro.id, nickname: membro.nickname })}
-                    style={{ background: 'transparent', border: '1px solid #333', color: '#555',
-                      fontSize: '6px', fontFamily: 'inherit', padding: '2px 5px', cursor: 'pointer' }}
+                    style={{ background: '#1a0a2e', border: '2px solid #9b59b6', color: '#9b59b6',
+                      fontSize: '12px', padding: '6px 10px', cursor: 'pointer', borderRadius: '2px' }}
                   >⚔</button>
                 )}
               </div>
