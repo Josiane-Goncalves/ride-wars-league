@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { createClient } from '@/lib/supabase'
 
 export default function AdminPage() {
   const [autorizado, setAutorizado] = useState(null)
@@ -10,12 +11,28 @@ export default function AdminPage() {
   const [confirmando, setConfirmando] = useState(null)
   const [deletando, setDeletando]   = useState(null)
   const [msg, setMsg]               = useState('')
+  const [tokenAtual, setTokenAtual] = useState(null)
 
-  useEffect(() => { carregarUsuarios() }, [])
+  const supabase = createClient()
 
-  async function carregarUsuarios() {
+  useEffect(() => { iniciar() }, [])
+
+  async function iniciar() {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) {
+      setAutorizado(false)
+      setCarregando(false)
+      return
+    }
+    setTokenAtual(session.access_token)
+    await carregarUsuarios(session.access_token)
+  }
+
+  async function carregarUsuarios(token) {
     setCarregando(true)
-    const res = await fetch('/api/admin/users')
+    const res = await fetch('/api/admin/users', {
+      headers: { 'Authorization': `Bearer ${token}` },
+    })
     if (res.status === 401) {
       setAutorizado(false)
       setCarregando(false)
@@ -41,7 +58,10 @@ export default function AdminPage() {
     setConfirmando(null)
     const res = await fetch('/api/admin/delete-user', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${tokenAtual}`,
+      },
       body: JSON.stringify({ userId }),
     })
     if (res.ok) {
@@ -87,7 +107,7 @@ export default function AdminPage() {
           <p style={{ color: '#9b59b6', fontSize: '7px', fontFamily: 'inherit' }}>ZAPHYX LABS</p>
           <h1 className="text-xs mt-1" style={{ color: '#f0c030' }}>PAINEL ADMIN</h1>
         </div>
-        <button onClick={carregarUsuarios}
+        <button onClick={() => carregarUsuarios(tokenAtual)}
           className="pixel-btn px-2 py-1 ml-auto" style={{ fontSize: '7px' }}>
           ↺
         </button>

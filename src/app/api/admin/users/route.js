@@ -1,21 +1,21 @@
-import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
-import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 
-async function verificarAdmin(cookieStore) {
-  const supabase = createServerClient(
+async function verificarAdmin(request) {
+  const token = request.headers.get('Authorization')?.replace('Bearer ', '')
+  if (!token) return null
+  const service = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    { cookies: { getAll: () => cookieStore.getAll() } }
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    { auth: { autoRefreshToken: false, persistSession: false } }
   )
-  const { data: { user } } = await supabase.auth.getUser()
-  return user?.email === process.env.ADMIN_EMAIL ? user : null
+  const { data: { user } } = await service.auth.getUser(token)
+  const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase().trim()
+  return user?.email?.toLowerCase().trim() === adminEmail ? user : null
 }
 
-export async function GET() {
-  const cookieStore = await cookies()
-  const admin = await verificarAdmin(cookieStore)
+export async function GET(request) {
+  const admin = await verificarAdmin(request)
   if (!admin) return NextResponse.json({ error: 'Acesso negado' }, { status: 401 })
 
   const service = createClient(
@@ -25,6 +25,7 @@ export async function GET() {
   )
 
   const { data, error } = await service.auth.admin.listUsers({ perPage: 1000 })
+
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const ids = data.users.map(u => u.id)
