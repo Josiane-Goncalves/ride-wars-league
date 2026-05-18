@@ -24,6 +24,11 @@ export const metadata = {
     description: 'RPG 8-bit para ciclistas MTB — XP, bosses semanais e desafios com amigos.',
   },
   manifest: '/manifest.webmanifest',
+  icons: {
+    icon: [{ url: '/icon.png', sizes: '192x192', type: 'image/png' }],
+    shortcut: '/icon.png',
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

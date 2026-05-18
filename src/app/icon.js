@@ -7,25 +7,26 @@ export default function Icon() {
   return new ImageResponse(
     (
       <div style={{
-        background: '#1a1a2e',
+        background: '#0f0f1a',
         width: '100%', height: '100%',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
-        <div style={{
-          display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-          width: 158, height: 158,
-          border: '10px solid #00ff41',
-        }}>
-          <div style={{
-            display: 'flex', color: '#00ff41', fontSize: 62,
-            fontFamily: 'monospace', fontWeight: 900, lineHeight: 1,
-          }}>RWL</div>
-          <div style={{ display: 'flex', width: 96, height: 5, background: '#f0c030', marginTop: 10 }} />
-          <div style={{
-            display: 'flex', color: '#f0c030', fontSize: 15,
-            fontFamily: 'monospace', letterSpacing: '2px', marginTop: 8,
-          }}>LEAGUE</div>
+        {/* Espada pixel art: cruz com traços grossos */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          {/* ponta da lâmina */}
+          <div style={{ display: 'flex', width: 24, height: 24, background: '#00ff41' }} />
+          {/* lâmina */}
+          <div style={{ display: 'flex', width: 24, height: 60, background: '#00ff41' }} />
+          {/* guarda (barra horizontal) */}
+          <div style={{ display: 'flex', flexDirection: 'row' }}>
+            <div style={{ display: 'flex', width: 44, height: 24, background: '#f0c030' }} />
+            <div style={{ display: 'flex', width: 24, height: 24, background: '#00ff41' }} />
+            <div style={{ display: 'flex', width: 44, height: 24, background: '#f0c030' }} />
+          </div>
+          {/* cabo */}
+          <div style={{ display: 'flex', width: 24, height: 36, background: '#888888' }} />
+          {/* pomo */}
+          <div style={{ display: 'flex', width: 40, height: 20, background: '#f0c030' }} />
         </div>
       </div>
     ),
