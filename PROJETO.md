@@ -3,8 +3,8 @@
 **Marca:** Zaphyx Labs  
 **Produto:** Ride Wars League  
 **Data de criação:** 2026-05-15  
-**Última atualização:** 2026-05-17  
-**Status:** MVP completo — testado em produção (mobile e desktop)
+**Última atualização:** 2026-05-18  
+**Status:** Beta aberto — app instalável como PWA, em teste com ciclistas reais
 
 ---
 
@@ -421,8 +421,8 @@ src/
 2. ~~Escolher a stack técnica~~ ✓
 3. ~~Configurar ambiente de desenvolvimento~~ ✓
 4. ~~Desenvolver MVP~~ ✓ (todos os 10 sprints concluídos)
-5. **Testar com um grupo de ciclistas reais** ← estamos aqui
-6. Iterar com base no feedback
+5. ~~Testar com um grupo de ciclistas reais~~ ← **beta aberto em 2026-05-18**
+6. **Iterar com base no feedback dos beta testers** ← estamos aqui
 7. Implementar pós-MVP por prioridade:
    - Admin: remover membros do grupo
    - Troféus de boss e desafio no perfil
@@ -484,4 +484,4 @@ vercel --prod --yes --scope josiane-goncalves-projects
 
 ---
 
-*Documento criado via entrevista em 2026-05-15. Atualizado em 2026-05-17 após conclusão dos 10 sprints do MVP.*
+*Documento criado via entrevista em 2026-05-15. Atualizado em 2026-05-18 — beta aberto. Todos os 10 sprints do MVP concluídos.*
