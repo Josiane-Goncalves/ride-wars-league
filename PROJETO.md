@@ -4,7 +4,7 @@
 **Produto:** Ride Wars League  
 **Data de criação:** 2026-05-15  
 **Última atualização:** 2026-05-18  
-**Status:** Beta aberto — app instalável como PWA, em teste com ciclistas reais
+**Status:** Beta aberto — ambiente limpo, pronto para primeiros ciclistas reais
 
 ---
 
@@ -314,6 +314,8 @@ Arte pixel art com raridade, badges temáticas como "Pneu de Ferro", "Domador de
 | OG image + meta tags completas | ✅ implementado |
 | Tela de erro global (Game Over) | ✅ implementado |
 | Testes automatizados (69 testes) | ✅ implementado |
+| Painel admin `/admin` (gerenciar e excluir usuários) | ✅ implementado |
+| Exclusão segura em cascata (FK completo) | ✅ implementado |
 | Sistema completo de badges com arte pixel art | ⬜ pós-MVP |
 | Outros templates de desafio (frequência, velocidade) | ⬜ pós-MVP |
 | Troféus de boss e desafio no perfil | ⬜ pós-MVP |
@@ -396,6 +398,9 @@ src/
     forgot-password/page.js    — solicitar reset de senha
     reset-password/page.js     — definir nova senha
     auth/callback/route.js     — callback OAuth Supabase
+    admin/page.js              — painel admin (protegido por email)
+    api/admin/users/           — lista usuários (service role)
+    api/admin/delete-user/     — exclusão segura em cascata (service role)
   components/
     Avatar.js                  — sprite 8-bit + AvatarPicker
     Avatar.test.js
@@ -411,6 +416,8 @@ src/
     bosses.js + bosses.test.js — bosses, weekKey, countdown
     missions.js + missions.test.js — pools e seleção de missões
     taunts.js + taunts.test.js — mensagens de provocação
+scripts/
+  delete_user.sql              — exclusão segura de usuário (Supabase SQL Editor)
 ```
 
 ---
@@ -484,4 +491,4 @@ vercel --prod --yes --scope josiane-goncalves-projects
 
 ---
 
-*Documento criado via entrevista em 2026-05-15. Atualizado em 2026-05-18 — beta aberto. Todos os 10 sprints do MVP concluídos.*
+*Documento criado via entrevista em 2026-05-15. Atualizado em 2026-05-18 — beta aberto, ambiente limpo, painel admin implementado.*
