@@ -18,35 +18,46 @@ export default function AdminPage() {
   useEffect(() => { iniciar() }, [])
 
   async function iniciar() {
-    const { data: { session } } = await supabase.auth.getSession()
-    if (!session?.access_token) {
+    try {
+      const { data } = await supabase.auth.getSession()
+      const token = data?.session?.access_token
+      if (!token) {
+        setAutorizado(false)
+        setCarregando(false)
+        return
+      }
+      setTokenAtual(token)
+      await carregarUsuarios(token)
+    } catch {
       setAutorizado(false)
       setCarregando(false)
-      return
     }
-    setTokenAtual(session.access_token)
-    await carregarUsuarios(session.access_token)
   }
 
   async function carregarUsuarios(token) {
     setCarregando(true)
-    const res = await fetch('/api/admin/users', {
-      headers: { 'Authorization': `Bearer ${token}` },
-    })
-    if (res.status === 401) {
+    try {
+      const res = await fetch('/api/admin/users', {
+        headers: { 'Authorization': `Bearer ${token}` },
+      })
+      if (res.status === 401) {
+        setAutorizado(false)
+        setCarregando(false)
+        return
+      }
+      const json = await res.json()
+      if (json.error || !json.users) {
+        setAutorizado(false)
+        setCarregando(false)
+        return
+      }
+      setAutorizado(true)
+      setUsuarios(json.users.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)))
+    } catch {
       setAutorizado(false)
+    } finally {
       setCarregando(false)
-      return
     }
-    const { users, error } = await res.json()
-    if (error || !users) {
-      setAutorizado(false)
-      setCarregando(false)
-      return
-    }
-    setAutorizado(true)
-    setUsuarios(users.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)))
-    setCarregando(false)
   }
 
   async function deletarUsuario(userId) {
