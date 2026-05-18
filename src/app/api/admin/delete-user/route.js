@@ -43,7 +43,7 @@ export async function POST(request) {
   // 4. Pedais
   await s.from('rides').delete().eq('user_id', userId)
 
-  // 5. Grupos criados pelo usuário e toda dependência
+  // 5. Grupos criados pelo usuário — limpa todos os desafios/membros antes
   const { data: grupos } = await s.from('groups').select('id').eq('created_by', userId)
   if (grupos?.length) {
     const gids = grupos.map(g => g.id)
@@ -57,7 +57,15 @@ export async function POST(request) {
     await s.from('groups').delete().in('id', gids)
   }
 
-  // 6. Perfil
+  // 6. Desafios criados pelo usuário em grupos de terceiros (FK challenges.created_by → profiles)
+  const { data: desafiosRestantes } = await s.from('challenges').select('id').eq('created_by', userId)
+  if (desafiosRestantes?.length) {
+    const dids = desafiosRestantes.map(d => d.id)
+    await s.from('challenge_participants').delete().in('challenge_id', dids)
+    await s.from('challenges').delete().in('id', dids)
+  }
+
+  // 7. Perfil
   await s.from('profiles').delete().eq('id', userId)
 
   // 7. Remover de auth.users (requer service role)

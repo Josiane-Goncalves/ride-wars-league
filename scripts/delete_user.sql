@@ -47,7 +47,14 @@ BEGIN
 
   DELETE FROM public.groups WHERE created_by = v_uid;
 
-  -- 6. Perfil
+  -- 6. Desafios criados pelo usuário em grupos de terceiros (FK created_by → profiles)
+  DELETE FROM public.challenge_participants cp
+    USING public.challenges c
+    WHERE cp.challenge_id = c.id AND c.created_by = v_uid;
+
+  DELETE FROM public.challenges WHERE created_by = v_uid;
+
+  -- 7. Perfil
   DELETE FROM public.profiles WHERE id = v_uid;
 
   -- 7. Conta auth (necessita permissão de service role — funciona no SQL Editor)

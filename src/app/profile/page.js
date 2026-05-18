@@ -139,6 +139,14 @@ export default function Profile() {
       await supabase.from('groups').delete().in('id', gids)
     }
 
+    // Desafios criados pelo usuário em grupos de terceiros (FK challenges.created_by → profiles)
+    const { data: desafiosRestantes } = await supabase.from('challenges').select('id').eq('created_by', uid)
+    if (desafiosRestantes?.length) {
+      const dids = desafiosRestantes.map(d => d.id)
+      await supabase.from('challenge_participants').delete().in('challenge_id', dids)
+      await supabase.from('challenges').delete().in('id', dids)
+    }
+
     await supabase.from('profiles').delete().eq('id', uid)
     await supabase.auth.signOut()
     router.push('/')
