@@ -93,7 +93,9 @@ export default function RegisterRide() {
     }
 
     const urlLimpa = stravaUrl.trim()
-    if (urlLimpa && !urlLimpa.startsWith('https://www.strava.com/')) {
+    const stravaValido = urlLimpa.startsWith('https://www.strava.com/') ||
+                         urlLimpa.startsWith('https://strava.com/')
+    if (urlLimpa && !stravaValido) {
       setErro('Cole um link válido do Strava (strava.com/activities/...).')
       setSalvando(false)
       return
